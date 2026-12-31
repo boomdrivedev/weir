@@ -75,6 +75,7 @@ mod version;
 #[cfg(feature = "kit")]
 mod wait;
 mod wake;
+mod wake_session;
 
 // The test store's Rust as weir-schema wrote it, which a test of the crate
 // holds byte for byte, so the crate's format task leaves it as prettyplease

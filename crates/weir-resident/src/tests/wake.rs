@@ -15,6 +15,7 @@ use crate::wake::manager::{
     goes, label, listens, literal, looked, plist, runs, set_in_launchd, set_in_systemd, standing,
     unit, Job, Programs, Service, Stands, Unstarted, SYSTEM,
 };
+use crate::wake::session::fixed_path;
 use crate::wake::{given, no_key, temporary, woken, words, Children, Held, Serves, Unwoken, Wake};
 
 /// The environment of the pairs `pairs`.
@@ -30,10 +31,8 @@ fn a_resident_of_the_computer_is_given_what_it_needs_and_nothing_else() {
     let needed = [
         ("HOME", "/home/someone"),
         ("LANG", "en_US.UTF-8"),
-        ("PATH", "/usr/bin:/bin"),
         ("TOOL_CLOUD", "https://cloud.example"),
         ("USER", "someone"),
-        ("XDG_RUNTIME_DIR", "/run/user/7"),
         ("XDG_STATE_HOME", "/home/someone/state"),
     ];
     let mut whole = environment(&needed);
@@ -41,14 +40,27 @@ fn a_resident_of_the_computer_is_given_what_it_needs_and_nothing_else() {
         ("ANOTHER_TOOLS_PORT", "4242"),
         ("A_RUNS_MARK", "run-7"),
         ("CI", "true"),
+        ("PATH", "/a/checkout/bin:/usr/bin"),
         ("PATHS", "/elsewhere"),
         ("SERVICE_API_KEY", "a made-up key"),
         ("TMPDIR", "/scratch/of/the/run"),
+        ("XDG_CONFIG_HOME", "/home/someone/config"),
         (crate::children::OWNER, "1:2:/a/folder"),
     ]));
     let mut held = BTreeMap::from_iter(environment(&needed));
     held.extend(temporary().map(|folder| ("TMPDIR".into(), folder)));
-    assert_eq!(given(whole, &["TOOL_CLOUD", "TOOL_ABSENT", "TMPDIR"]), held);
+    held.insert("PATH".into(), fixed_path());
+    let needs = [
+        "TOOL_CLOUD",
+        "TOOL_ABSENT",
+        "TMPDIR",
+        "PATH",
+        "XDG_STATE_HOME",
+    ];
+    let mut given = given(&BTreeMap::from_iter(whole), &needs);
+    // The system's own, where this computer has it.
+    given.remove(OsStr::new("XDG_RUNTIME_DIR"));
+    assert_eq!(given, held);
 }
 
 #[cfg(target_os = "macos")]
@@ -531,11 +543,13 @@ fn a_wake_whose_service_manager_stands_still_fails_and_leaves_no_resident() {
     let state = tempfile::tempdir().unwrap();
     let runtime = tempfile::tempdir().unwrap();
     let (_listener, whole) = listened(runtime.path());
-    // `yes` stands in for a manager's program that never ends.
+    // It is a file of the tree: one that the test writes can still be open for
+    // writing in a child of another test, and Linux then refuses to run it.
+    let program = concat!(env!("CARGO_MANIFEST_DIR"), "/src/tests/stands_still.sh");
     let stands = Programs {
-        launchctl: "yes",
-        systemd_run: "yes",
-        systemctl: "yes",
+        launchctl: program,
+        systemd_run: program,
+        systemctl: program,
         ask: Duration::from_secs(1),
         ..SYSTEM
     };

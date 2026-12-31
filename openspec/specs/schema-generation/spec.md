@@ -41,6 +41,26 @@ A text SHALL be `String`, an integer `i64`, a number `f64` and a boolean `bool`.
 - **WHEN** the Rust type of an event writes a value whose property that is not required is `None`
 - **THEN** the JSON holds no such property
 
+### Requirement: Each inline shape has a type of its own in Rust
+
+An inline shape SHALL be named by the shape that holds it and its property. Where another shape would take that name too, each that stands in a case of a `oneOf` SHALL be named by its case as well, though their words are the same. A shared definition SHALL keep its name, and each reference to it SHALL give its one type. The generator SHALL refuse a version where two shapes that differ would still take one name, naming both.
+
+#### Scenario: Two lists of one field in two cases
+- **WHEN** a shared definition `answer` is a `oneOf` whose cases `refused` and `not_kept` each hold a `reason` with an `enum` of its own
+- **THEN** the Rust has `AnswerRefusedReason` with the words of the first and `AnswerNotKeptReason` with the words of the second
+
+#### Scenario: A list in one case alone
+- **WHEN** the case `refused` alone holds a `reason` with an `enum`
+- **THEN** the Rust names the list `AnswerReason`
+
+#### Scenario: One list that two cases refer to
+- **WHEN** the `reason` of both cases refers to the shared definition `why`
+- **THEN** both cases hold the type `Why`
+
+#### Scenario: Two lists that no case tells apart
+- **WHEN** the shared definition `answer` is an object whose `reason` has an `enum`, and the shared definition `answer_reason` has another
+- **THEN** the generator refuses the version, naming both
+
 ### Requirement: Each end's check of its version holds a value's limits
 
 The Rust types SHALL carry no limit on a value: no `pattern`, `format`, length or bound. A value's limits SHALL be held by each end's check of the event against its version. At the Rust end, that check SHALL be the `check` that the generated Rust gives. The TypeScript SHALL carry the limits that its Effect Schema can carry.

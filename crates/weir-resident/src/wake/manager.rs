@@ -23,7 +23,7 @@ use std::time::{Duration, Instant};
 
 use weir_bounded::Halt;
 
-use super::{Children, RUNTIME};
+use super::{Children, PATH, RUNTIME};
 use crate::children::sweep::{Processes as _, Running, Started};
 use crate::version::{self, one_line};
 
@@ -140,6 +140,45 @@ pub(crate) struct Place {
     /// The names of the variables that the service manager's own session
     /// holds, which it gives to each of its services beside a job's.
     pub adds: Vec<String>,
+    /// The `PATH` of the user's session.
+    path: SessionPath,
+}
+
+/// The `PATH` of the user's session, as its service manager says it.
+#[derive(Debug, PartialEq, Eq)]
+enum SessionPath {
+    /// This one, which the job names.
+    Is(String),
+    /// The one that the service manager gives each service whose job names
+    /// none.
+    Managers,
+    /// It says none.
+    Unsaid,
+}
+
+impl Place {
+    /// The variables of a job here, for a resident to be given `given`: with
+    /// the `PATH` of the user's session where that says one. On Linux the
+    /// service manager gives its own folder too.
+    pub(crate) fn gives(
+        &self,
+        given: &BTreeMap<OsString, OsString>,
+    ) -> BTreeMap<OsString, OsString> {
+        let mut given = given.clone();
+        match &self.path {
+            SessionPath::Is(path) => {
+                given.insert(PATH.into(), path.into());
+            }
+            SessionPath::Managers => {
+                given.remove(OsStr::new(PATH));
+            }
+            SessionPath::Unsaid => {}
+        }
+        if cfg!(target_os = "linux") {
+            given.remove(OsStr::new(RUNTIME));
+        }
+        given
+    }
 }
 
 /// The service manager's hold of one resident, for one wake at a time.
@@ -214,8 +253,11 @@ impl<'a> Manager<'a> {
                     (user, printed.unwrap_or_default())
                 }
             };
-            let adds = set_in_launchd(&printed);
-            return Ok(Place { domain, adds });
+            return Ok(Place {
+                domain,
+                adds: set_in_launchd(&printed),
+                path: path_in_launchd(&printed).map_or(SessionPath::Unsaid, SessionPath::Is),
+            });
         }
         let mut command = Command::new(self.programs.systemctl);
         command.args(["--user", "show-environment"]);
@@ -223,6 +265,11 @@ impl<'a> Manager<'a> {
         Ok(Place {
             domain: String::new(),
             adds: set_in_systemd(&printed),
+            path: if says_path_in_systemd(&printed) {
+                SessionPath::Managers
+            } else {
+                SessionPath::Unsaid
+            },
         })
     }
 
@@ -581,15 +628,37 @@ pub(crate) fn label(name: &str, state: &Path) -> String {
     format!("weir-resident.{name}.{hash:016x}")
 }
 
-/// The names of the variables of a domain that `launchctl print` gives.
-pub(crate) fn set_in_launchd(printed: &str) -> Vec<String> {
+/// The variables of a domain that `launchctl print` gives, each with its value.
+fn held_in_launchd(printed: &str) -> impl Iterator<Item = (&str, &str)> {
     // The domain's own parts stand one tab in, and what each holds two.
     let lines = printed
         .lines()
         .skip_while(|line| *line != "\tenvironment = {");
     let held = lines.skip(1).take_while(|line| *line != "\t}");
-    let names = held.filter_map(|line| line.strip_prefix("\t\t")?.split_once(" => "));
+    held.filter_map(|line| line.strip_prefix("\t\t")?.split_once(" => "))
+}
+
+/// The names of the variables of a domain that `launchctl print` gives.
+pub(crate) fn set_in_launchd(printed: &str) -> Vec<String> {
+    let names = held_in_launchd(printed);
     names.filter_map(|(name, _)| variable(name)).collect()
+}
+
+/// The `PATH` of a domain that `launchctl print` gives, where it holds one.
+pub(crate) fn path_in_launchd(printed: &str) -> Option<String> {
+    let mut held = held_in_launchd(printed);
+    let (_, path) = held.find(|(name, _)| *name == PATH)?;
+    (!path.is_empty()).then(|| path.to_string())
+}
+
+/// Whether `systemctl show-environment` gives a `PATH`. Its value stays
+/// unread, since systemctl quotes some, and systemd gives it whole.
+pub(crate) fn says_path_in_systemd(printed: &str) -> bool {
+    let said = |line: &str| {
+        line.split_once('=')
+            .is_some_and(|(name, path)| name == PATH && !path.is_empty())
+    };
+    printed.lines().any(said)
 }
 
 /// The names of the variables that `systemctl show-environment` gives.
