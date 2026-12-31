@@ -8,7 +8,8 @@
 //! variables that any resident needs and those that its tool names. So the
 //! mark, the token, the port or the key of a check or of an agent never comes
 //! along, and the resident neither ends with that run nor lives on with its
-//! keys.
+//! keys. Its `PATH` is that of the user's own session, and never the waker's,
+//! so it runs the computer's programs, whoever woke it ([`session`]).
 //!
 //! Where the user has no service manager, as in a container, the resident
 //! starts as a child of the command, in a session of its own, and the answer
@@ -52,17 +53,18 @@ use crate::run::{ending, program, write_line};
 use crate::tasks::Clock;
 
 pub(crate) mod manager;
+pub(crate) mod session;
 
 use manager::{Job, Manager, Programs, Service, Unstarted};
+use session::{is_xdg, Runs};
 
 /// The variables that any resident needs, each given where the waker has it:
-/// the home, the user, the path, the language and the XDG folders. Its
-/// temporary folder is the user's own ([`temporary`]).
+/// the home, the user and the language. Its temporary folder is the user's own
+/// ([`temporary`]), and its [`PATH`] that of the user's session.
 const ANY: &[&str] = &[
     "HOME",
     "USER",
     "LOGNAME",
-    "PATH",
     "LANG",
     "LANGUAGE",
     "LC_ALL",
@@ -72,14 +74,10 @@ const ANY: &[&str] = &[
     "LC_MONETARY",
     "LC_NUMERIC",
     "LC_TIME",
-    "XDG_CACHE_HOME",
-    "XDG_CONFIG_DIRS",
-    "XDG_CONFIG_HOME",
-    "XDG_DATA_DIRS",
-    "XDG_DATA_HOME",
-    "XDG_RUNTIME_DIR",
-    "XDG_STATE_HOME",
 ];
+
+/// The variable of the folders where a program is found by its name.
+const PATH: &str = "PATH";
 
 /// What macOS itself gives each process of a user: the encoding of its text.
 const MACOS: &str = "__CF_USER_TEXT_ENCODING";
@@ -141,6 +139,9 @@ pub struct Wake<'a> {
     pub log: &'a Path,
     /// The names of the variables that this tool's resident needs beside
     /// those that any resident needs. One that the waker lacks is not given.
+    /// A resident of the computer gets an XDG folder, as `XDG_CONFIG_HOME`,
+    /// only where this names it and it lies in no folder of a run, and never
+    /// the waker's `PATH` or `TMPDIR`, even where this names them.
     /// A resident of a run is given every one that the run has. None holds a
     /// key or a token for a resident of the computer, whose service manager
     /// shows its variables: name the file or the store that holds the key.
@@ -168,7 +169,7 @@ enum Process {
     Managed {
         service: Service,
         programs: Programs,
-        given: BTreeMap<OsString, OsString>,
+        asks: BTreeMap<OsString, OsString>,
     },
 }
 
@@ -267,8 +268,8 @@ impl Woken {
             Process::Managed {
                 service,
                 programs,
-                given,
-            } => manager::runs(service, *programs, given),
+                asks,
+            } => manager::runs(service, *programs, asks),
         }
     }
 }
@@ -322,9 +323,10 @@ pub(crate) fn woken(
         )
         .into());
     }
+    let whole: BTreeMap<OsString, OsString> = whole.into_iter().collect();
     let given = match wake.serves {
-        Serves::Computer => given(whole, wake.needs),
-        Serves::Run => whole.into_iter().collect(),
+        Serves::Computer => given(&whole, wake.needs),
+        Serves::Run => whole.clone(),
     };
     if wake.serves == Serves::Computer {
         no_key(&given, wake.needs, wake.args)?;
@@ -336,7 +338,7 @@ pub(crate) fn woken(
             told(&log, &file, wake, &given, &[])?;
             Held::Run
         }
-        Serves::Computer => match managed(wake, &given, &log, &file, programs) {
+        Serves::Computer => match managed(wake, &whole, &given, &log, &file, programs) {
             Ok(woken) => return Ok(woken),
             Err(why @ (Unstarted::Refused(_) | Unstarted::Failed(_))) => return Err(why.into()),
             Err(Unstarted::Absent(why)) => {
@@ -352,27 +354,31 @@ pub(crate) fn woken(
 }
 
 /// Has the service manager start the resident `wake`, where it does not run
-/// already. The log `log`, whose file is `file`, then says who wakes it, and
+/// already, with the variables `given` and the `PATH` of the user's session.
+/// `whole` is the waker's environment. The log `log`, whose file is `file`, then says who wakes it, and
 /// why it did not start where it did not.
 fn managed(
     wake: &Wake,
+    whole: &BTreeMap<OsString, OsString>,
     given: &BTreeMap<OsString, OsString>,
     log: &File,
     file: &Path,
     programs: Option<Programs>,
 ) -> Result<Woken, Unstarted> {
     let programs = programs.ok_or_else(manager::absent)?;
-    let manager = Manager::of(programs, wake.name, wake.state, given)?;
+    let asks = asks(whole, given);
+    let manager = Manager::of(programs, wake.name, wake.state, &asks)?;
     let service = match past_ending(wake.state, manager.until, || manager.running())? {
         Some(service) => service,
         None => {
             let place = manager.place()?;
-            told(log, file, wake, given, &place.adds)?;
-            let folder = std::path::absolute(folder(wake, given))?;
+            let given = place.gives(given);
+            told(log, file, wake, &given, &place.adds)?;
+            let folder = std::path::absolute(folder(wake, &given))?;
             let job = Job {
                 program: wake.program,
                 args: wake.args,
-                given,
+                given: &given,
                 folder: &folder,
                 log: file,
                 children: wake.children,
@@ -392,7 +398,7 @@ fn managed(
         process: Process::Managed {
             service,
             programs,
-            given: given.clone(),
+            asks,
         },
     })
 }
@@ -557,23 +563,37 @@ fn started(wake: &Wake, given: &BTreeMap<OsString, OsString>, log: &File) -> io:
 
 /// The environment of a resident of the computer, built up from none: of
 /// `whole`, the waker's, the variables that any resident needs and those
-/// that `needs` names. Where `whole` names no home folder, and on Linux no
-/// folder of the user's service manager, it holds the system's own. Its
-/// temporary folder is never the waker's, even where `needs` names it: a run's
-/// goes with the run, and each child call of the resident needs one.
+/// that `needs` names, an XDG folder among them only where it lies in no
+/// folder of a run. Where `whole` names no home folder, and on Linux no
+/// folder of the user's service manager that `needs` names, it holds the
+/// system's own. Its temporary folder is never the waker's, even where `needs`
+/// names it: a run's goes with the run, and each child call of the resident
+/// needs one. Nor is its `PATH`, which is the fixed one until the user's
+/// session says its own ([`manager::Place::gives`]).
 pub(crate) fn given(
-    whole: impl IntoIterator<Item = (OsString, OsString)>,
+    whole: &BTreeMap<OsString, OsString>,
     needs: &[&str],
 ) -> BTreeMap<OsString, OsString> {
+    let user = temporary();
+    let runs = Runs::of(
+        whole.get(OsStr::new(TEMPORARY)).map(OsString::as_os_str),
+        user.as_deref(),
+    );
     let mut given: BTreeMap<OsString, OsString> = whole
-        .into_iter()
-        .filter(|(name, _)| {
-            ANY.iter().chain(needs).any(|named| name == named)
-                || (cfg!(target_os = "macos") && name == MACOS)
+        .iter()
+        .filter(|(name, value)| {
+            let is = |one: &&str| name.as_os_str() == OsStr::new(one);
+            let named = needs.iter().any(is);
+            if is_xdg(name) {
+                return named && runs.hold_none_of(value);
+            }
+            named || ANY.iter().any(is) || (cfg!(target_os = "macos") && is(&MACOS))
         })
+        .map(|(name, value)| (name.clone(), value.clone()))
         .collect();
+    given.insert(PATH.into(), session::fixed_path());
     given.remove(OsStr::new(TEMPORARY));
-    if let Some(folder) = temporary() {
+    if let Some(folder) = user {
         given.insert(TEMPORARY.into(), folder);
     }
     if !given.contains_key(OsStr::new("HOME")) {
@@ -588,6 +608,20 @@ pub(crate) fn given(
         }
     }
     given
+}
+
+/// The environment of each ask of the service manager: that of the resident,
+/// `given`, with the folder where the manager answers the waker, as its
+/// environment `whole` names it.
+fn asks(
+    whole: &BTreeMap<OsString, OsString>,
+    given: &BTreeMap<OsString, OsString>,
+) -> BTreeMap<OsString, OsString> {
+    let mut asks = given.clone();
+    if let Some(folder) = whole.get(OsStr::new(RUNTIME)) {
+        asks.insert(RUNTIME.into(), folder.clone());
+    }
+    asks
 }
 
 /// The user's own temporary folder, as macOS gives it to each of the user's

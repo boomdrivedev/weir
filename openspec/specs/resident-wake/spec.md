@@ -7,7 +7,7 @@ How a command of a tool starts the tool's resident where none answers, so that a
 
 ### Requirement: A resident of the computer is given only what it needs
 
-weir SHALL build the environment of a resident of the whole computer up from none. It SHALL give, of its waker's variables, the home, the user, the path, the language, the XDG folders, on macOS the user's text encoding, and those that the resident's tool names, and no other. A file that the waker holds open SHALL NOT pass to the resident.
+weir SHALL build the environment of a resident of the whole computer up from none. It SHALL give, of its waker's variables, the home, the user, the language, on macOS the user's text encoding, and those that the resident's tool names, and no other. A file that the waker holds open SHALL NOT pass to the resident.
 
 #### Scenario: A resident woken from within a run
 - **WHEN** a run with a mark, a port, a made-up key and an inherited open file wakes a resident whose tool names one variable that the run has
@@ -16,6 +16,50 @@ weir SHALL build the environment of a resident of the whole computer up from non
 #### Scenario: A named variable that the waker lacks
 - **WHEN** a tool names a variable that the waker does not have
 - **THEN** the resident is given no such variable
+
+### Requirement: A resident's path is that of the user's session
+
+weir SHALL give a resident of the whole computer no `PATH` of its waker's, also where the resident's tool names it. It SHALL give the `PATH` that the service manager says for the user's session: launchd for the domain of the job, and the user's systemd on Linux. Where neither says one, it SHALL give the fixed list of folders. weir SHALL look for the service manager's own programs in that list, and SHALL start the resident's program by its whole path alone.
+
+#### Scenario: A waker with a program of its checkout
+- **WHEN** a run whose `PATH` begins with a folder of its checkout wakes a resident
+- **THEN** the resident finds no program of that folder by its name
+
+#### Scenario: A session that says a path
+- **WHEN** launchd shows a `PATH` for the domain of the job
+- **THEN** the job holds that `PATH`
+
+#### Scenario: A session that says none
+- **WHEN** launchd shows no `PATH` for the domain of the job, or the user has no service manager
+- **THEN** the resident's `PATH` is the fixed list
+
+### Requirement: The fixed list of folders
+
+The list SHALL be, in this order, `.local/bin`, `.nix-profile/bin` and `.local/state/nix/profile/bin` of the account's home, `/etc/profiles/per-user/<user>/bin`, `/run/wrappers/bin`, `/run/current-system/sw/bin`, `/nix/var/nix/profiles/default/bin`, `/opt/homebrew/bin`, `/opt/homebrew/sbin`, `/home/linuxbrew/.linuxbrew/bin`, `/usr/local/bin`, `/usr/bin`, `/bin`, `/usr/sbin` and `/sbin`. The home SHALL be the system's word, not `HOME`.
+
+#### Scenario: A computer with Nix and one with Homebrew
+- **WHEN** a resident with the fixed list starts `git` by its name
+- **THEN** it finds the one of the user's Nix profile, or Homebrew's, before the system's
+
+#### Scenario: A waker with a home of its own
+- **WHEN** a run whose `HOME` is a folder of its own wakes a resident
+- **THEN** no folder of the resident's `PATH` lies in that home
+
+### Requirement: An XDG folder goes along only where the tool names it
+
+weir SHALL give a resident of the whole computer a variable whose name begins with `XDG_` and ends with `_HOME`, `_DIR` or `_DIRS` only where its tool names it, and each folder of its value is a whole path in no folder of a run. A folder of a run SHALL be the waker's temporary folder, the user's, `/tmp`, `/var/tmp`, or a linked worktree of git. On Linux `XDG_RUNTIME_DIR` SHALL else be the system's own for the user.
+
+#### Scenario: A folder that no tool names
+- **WHEN** a waker has `XDG_CONFIG_HOME`, and the resident's tool does not name it
+- **THEN** the resident is given no `XDG_CONFIG_HOME` of the waker's
+
+#### Scenario: A folder of a run
+- **WHEN** a tool names `XDG_STATE_HOME`, and the waker's lies in a linked worktree
+- **THEN** the resident is given no `XDG_STATE_HOME` of the waker's
+
+#### Scenario: A folder of the user's
+- **WHEN** a tool names `XDG_CONFIG_HOME`, and the waker's lies in the user's home folder and in no folder of a run
+- **THEN** the resident is given it
 
 ### Requirement: A resident of the computer is given no key
 

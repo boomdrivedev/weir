@@ -11,8 +11,9 @@
 //! them outside of a sandbox, and each fails where the service manager does
 //! not take its job.
 
-use std::fs::File;
+use std::fs::{File, Permissions};
 use std::os::fd::AsRawFd as _;
+use std::os::unix::fs::PermissionsExt as _;
 use std::os::unix::process::CommandExt as _;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
@@ -71,6 +72,7 @@ cd_at=$(pwd -P)
   echo "needed=${WEIR_RESIDENT_TEST_NEEDED-none}"
   if ( : >&9 ) 2>/dev/null; then echo "file=held"; else echo "file=none"; fi
   if [ "${TMPDIR-}" = "$1/scratch" ]; then echo "scratch=held"; else echo "scratch=none"; fi
+  if command -v weir-tool-of-a-checkout >/dev/null; then echo "checkout=held"; else echo "checkout=none"; fi
   echo "folder=$cd_at"
 } > "$1/held.part"
 mv "$1/held.part" "$1/held"
@@ -101,6 +103,15 @@ impl Scene {
         std::fs::create_dir(at.join("state")).unwrap();
         std::fs::create_dir(at.join("scratch")).unwrap();
         std::fs::write(at.join("resident.sh"), RESIDENT).unwrap();
+        // The waker finds a program of its checkout before the computer's.
+        let checkout = at.join("checkout");
+        std::fs::create_dir(&checkout).unwrap();
+        let tool = checkout.join("weir-tool-of-a-checkout");
+        std::fs::write(&tool, "#!/bin/sh\n").unwrap();
+        std::fs::set_permissions(&tool, Permissions::from_mode(0o700)).unwrap();
+        let path = std::env::var_os("PATH").unwrap_or_default();
+        let folders = std::iter::once(checkout).chain(std::env::split_paths(&path));
+        let path = std::env::join_paths(folders).unwrap();
         let job = matches!(how, How::Managed).then(|| Job::of(&at.join("state")));
         let inherited = File::create(at.join("inherited")).unwrap();
         let mut waker = Command::new(std::env::current_exe().unwrap());
@@ -110,6 +121,7 @@ impl Scene {
             .env(HOW, format!("{how:?}"))
             .env("HOME", at.join("home"))
             .env("TMPDIR", at.join("scratch"))
+            .env("PATH", path)
             .envs(OF_THE_RUN)
             .env(NEEDED.0, NEEDED.1)
             .stdin(Stdio::null())
@@ -294,7 +306,7 @@ fn holds_nothing_and_outlives(mut scene: Scene) {
     assert_eq!(
         held,
         format!(
-            "mark=none\nport=none\nkey=none\nneeded=needed\nfile=none\nscratch=none\nfolder={}\n",
+            "mark=none\nport=none\nkey=none\nneeded=needed\nfile=none\nscratch=none\ncheckout=none\nfolder={}\n",
             home(scene.folder.path()).display()
         )
     );
@@ -516,7 +528,7 @@ fn a_resident_of_a_run_keeps_all_of_the_run() {
     assert_eq!(
         scene.read("held"),
         format!(
-            "mark=run-7\nport=port-4242\nkey=a-made-up-key\nneeded=needed\nfile=held\nscratch=held\nfolder={}\n",
+            "mark=run-7\nport=port-4242\nkey=a-made-up-key\nneeded=needed\nfile=held\nscratch=held\ncheckout=held\nfolder={}\n",
             home(scene.folder.path()).display()
         )
     );
