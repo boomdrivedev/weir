@@ -164,8 +164,12 @@ pub struct Woken {
 enum Process {
     /// A child of this process.
     Child(Child),
-    /// The service manager's, by its process id.
-    Managed(u32),
+    /// The service manager's, with what asks for it again.
+    Managed {
+        service: Service,
+        programs: Programs,
+        given: BTreeMap<OsString, OsString>,
+    },
 }
 
 /// What started a woken resident, which says what it runs in.
@@ -244,7 +248,7 @@ impl Woken {
     pub fn pid(&self) -> u32 {
         match &self.process {
             Process::Child(child) => child.id(),
-            Process::Managed(pid) => *pid,
+            Process::Managed { service, .. } => service.pid,
         }
     }
 
@@ -260,7 +264,11 @@ impl Woken {
     pub fn runs(&mut self) -> io::Result<bool> {
         match &mut self.process {
             Process::Child(child) => Ok(child.try_wait()?.is_none()),
-            Process::Managed(pid) => Ok(!matches!(Running.started(*pid), Started::Gone)),
+            Process::Managed {
+                service,
+                programs,
+                given,
+            } => manager::runs(service, *programs, given),
         }
     }
 }
@@ -344,12 +352,8 @@ fn managed(
     file: &Path,
     programs: Option<Programs>,
 ) -> Result<Woken, Unstarted> {
-    let manager = Manager::of(
-        programs.ok_or_else(manager::absent)?,
-        wake.name,
-        wake.state,
-        given,
-    )?;
+    let programs = programs.ok_or_else(manager::absent)?;
+    let manager = Manager::of(programs, wake.name, wake.state, given)?;
     let service = match past_ending(wake.state, manager.until, || manager.running())? {
         Some(service) => service,
         None => {
@@ -375,8 +379,12 @@ fn managed(
         }
     };
     Ok(Woken {
-        process: Process::Managed(service.pid),
-        held: Held::Service(service.name),
+        held: Held::Service(service.name.clone()),
+        process: Process::Managed {
+            service,
+            programs,
+            given: given.clone(),
+        },
     })
 }
 

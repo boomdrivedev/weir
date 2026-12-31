@@ -55,14 +55,14 @@ const JOB: &str = "wake.plist";
 const LAUNCHES: &str = "/usr/libexec/xpcproxy";
 
 /// The programs that ask a service manager.
-#[derive(Clone, Copy)]
-pub(crate) struct Programs<'a> {
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Programs {
     /// launchd's, on a Mac.
-    pub launchctl: &'a str,
+    pub launchctl: &'static str,
     /// systemd's that starts a unit, on Linux.
-    pub systemd_run: &'a str,
+    pub systemd_run: &'static str,
     /// systemd's that reads a unit, on Linux.
-    pub systemctl: &'a str,
+    pub systemctl: &'static str,
 }
 
 /// Why the service manager started no resident.
@@ -116,6 +116,7 @@ pub(crate) struct Job<'a> {
 }
 
 /// A resident that runs as the service manager's.
+#[derive(Debug)]
 pub(crate) struct Service {
     pub pid: u32,
     /// Its job: on a Mac the label after the domain that holds it, and on
@@ -134,7 +135,7 @@ pub(crate) struct Place {
 
 /// The service manager's hold of one resident, for one wake at a time.
 pub(crate) struct Manager<'a> {
-    programs: Programs<'a>,
+    programs: Programs,
     given: &'a BTreeMap<OsString, OsString>,
     state: PathBuf,
     /// The label of the resident's job.
@@ -149,7 +150,7 @@ impl<'a> Manager<'a> {
     /// folder is `state`, once no other wake holds it. `given` is the
     /// environment of each ask.
     pub(crate) fn of(
-        programs: Programs<'a>,
+        programs: Programs,
         name: &str,
         state: &Path,
         given: &'a BTreeMap<OsString, OsString>,
@@ -182,14 +183,7 @@ impl<'a> Manager<'a> {
             }
             return Ok(None);
         }
-        let shown = self
-            .ask(
-                Command::new(self.programs.systemctl)
-                    .args(["--user", "show", "--property=MainPID", "--value"])
-                    .arg(format!("{}.service", self.label)),
-            )?
-            .map_err(Unstarted::Refused)?;
-        let pid = number(&shown).filter(|pid| *pid != 0);
+        let pid = main_pid(self.programs, self.given, &self.label, self.left()?)?;
         Ok(pid.map(|pid| Service {
             pid,
             name: self.label.clone(),
@@ -342,12 +336,52 @@ impl<'a> Manager<'a> {
 
     /// [`asked`], at most [`ASK`] and within this wake's [`WAKE`].
     fn ask(&self, command: &mut Command) -> Result<Result<String, String>, Unstarted> {
+        asked(command, self.given, self.left()?)
+    }
+
+    /// How long the next ask may run.
+    fn left(&self) -> Result<Duration, Unstarted> {
         let left = self.until.saturating_duration_since(Instant::now());
         if left.is_zero() {
             let words = format!("the wake did not end within {}s", WAKE.as_secs());
             return Err(io::Error::new(io::ErrorKind::TimedOut, words).into());
         }
-        asked(command, self.given, ASK.min(left))
+        Ok(ASK.min(left))
+    }
+}
+
+/// The process id of the service `label` of the user's systemd where it runs,
+/// asked with the variables `given`, for at most `limit`.
+fn main_pid(
+    programs: Programs,
+    given: &BTreeMap<OsString, OsString>,
+    label: &str,
+    limit: Duration,
+) -> Result<Option<u32>, Unstarted> {
+    let mut command = Command::new(programs.systemctl);
+    command
+        .args(["--user", "show", "--property=MainPID", "--value"])
+        .arg(format!("{label}.service"));
+    let shown = asked(&mut command, given, limit)?.map_err(Unstarted::Refused)?;
+    Ok(number(&shown).filter(|pid| *pid != 0))
+}
+
+/// Whether the resident `service` still runs. On Linux the service manager says
+/// it, asked by `programs` with the variables `given`: a command in a sandbox
+/// can have process ids of its own, under which the resident's is nobody's or
+/// another process's.
+pub(crate) fn runs(
+    service: &Service,
+    programs: Programs,
+    given: &BTreeMap<OsString, OsString>,
+) -> io::Result<bool> {
+    if cfg!(target_os = "macos") {
+        return Ok(!matches!(Running.started(service.pid), Started::Gone));
+    }
+    match main_pid(programs, given, &service.name, ASK) {
+        Ok(pid) => Ok(pid == Some(service.pid)),
+        Err(Unstarted::Failed(error)) => Err(error),
+        Err(Unstarted::Absent(why) | Unstarted::Refused(why)) => Err(io::Error::other(why)),
     }
 }
 

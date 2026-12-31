@@ -53,6 +53,10 @@ weir SHALL have the user's service manager start a resident of the whole compute
 - **WHEN** a command wakes a resident, and the user's service manager takes it
 - **THEN** the answer names the resident's job, and the resident's parent is not the command
 
+#### Scenario: A waker with process ids of its own
+- **WHEN** a command in a Linux sandbox that sees none of the computer's processes wakes a resident and asks whether it runs
+- **THEN** the service manager's word counts, and the answer is that it runs
+
 ### Requirement: A wake's job is for one start and leaves nothing
 
 Each ask SHALL end within 5 seconds, and all of one wake within 30. The job SHALL be loaded for this one start, from no folder that is read at a sign-in, and SHALL start the resident no second time. The service manager SHALL drop the job as the resident ends. A file that weir writes for it SHALL be gone as the wake returns, and one that a killed wake left SHALL be gone after the next.

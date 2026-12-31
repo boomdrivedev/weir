@@ -11,7 +11,8 @@ use std::process::{Command, Stdio};
 
 use crate::children::sweep::{Processes as _, Running, Started};
 use crate::wake::manager::{
-    label, literal, pid_of, plist, set_in_launchd, set_in_systemd, unit, Job, Programs,
+    label, literal, pid_of, plist, runs, set_in_launchd, set_in_systemd, unit, Job, Programs,
+    Service,
 };
 use crate::wake::{given, no_key, temporary, woken, words, Children, Held, Serves, Unwoken, Wake};
 
@@ -321,6 +322,36 @@ fn a_service_manager_that_refuses_has_no_resident_start() {
     let woken = log.matches("woken by").count();
     let not = log.matches("started no resident: ").count();
     assert_eq!(woken, not, "{log}");
+}
+
+#[test]
+fn a_resident_runs_where_its_service_manager_says_so() {
+    let folder = tempfile::tempdir().unwrap();
+    let given = BTreeMap::from_iter(std::env::vars_os());
+    // `true` stands in for a systemctl that names no process, and `false` for
+    // one that refuses.
+    let programs = |systemctl| Programs {
+        launchctl: "false",
+        systemd_run: "false",
+        systemctl,
+    };
+    let mut child = Command::new("/bin/cat")
+        .stdin(Stdio::piped())
+        .current_dir(folder.path())
+        .spawn()
+        .unwrap();
+    let service = Service {
+        pid: child.id(),
+        name: "weir-resident.tool-host.1".to_string(),
+    };
+    // The process runs, which is what counts on a Mac. On Linux the service
+    // manager's word counts, since the number may be of another process.
+    let said = runs(&service, programs("true"), &given).unwrap();
+    assert_eq!(said, cfg!(target_os = "macos"));
+    child.wait().unwrap();
+    assert!(!runs(&service, programs("true"), &given).unwrap());
+    let unsaid = runs(&service, programs("false"), &given);
+    assert_eq!(unsaid.is_err(), cfg!(target_os = "linux"), "{unsaid:?}");
 }
 
 #[test]
