@@ -11,8 +11,8 @@ use std::process::{Command, Stdio};
 
 use crate::children::sweep::{Processes as _, Running, Started};
 use crate::wake::manager::{
-    label, literal, pid_of, plist, runs, set_in_launchd, set_in_systemd, unit, Job, Programs,
-    Service,
+    label, listens, literal, pid_of, plist, runs, set_in_launchd, set_in_systemd, unit, Job,
+    Programs, Service, Unstarted,
 };
 use crate::wake::{given, no_key, temporary, woken, words, Children, Held, Serves, Unwoken, Wake};
 
@@ -322,6 +322,36 @@ fn a_service_manager_that_refuses_has_no_resident_start() {
     let woken = log.matches("woken by").count();
     let not = log.matches("started no resident: ").count();
     assert_eq!(woken, not, "{log}");
+}
+
+#[test]
+fn a_sandbox_that_hides_the_service_managers_socket_has_no_resident_start() {
+    let state = tempfile::tempdir().unwrap();
+    let runtime = tempfile::tempdir().unwrap();
+    let missing = listens(Some(runtime.path()));
+    assert!(matches!(missing, Err(Unstarted::Absent(_))), "{missing:?}");
+
+    // The sandbox lays `/dev/null` over the socket. A link gives the same file
+    // to the one that connects, and needs no mount.
+    let (listener, whole) = listened(runtime.path());
+    drop(listener);
+    let socket = runtime.path().join("systemd/private");
+    std::fs::remove_file(&socket).unwrap();
+    std::os::unix::fs::symlink("/dev/null", &socket).unwrap();
+    let hidden = listens(Some(runtime.path()));
+    assert!(matches!(hidden, Err(Unstarted::Refused(_))), "{hidden:?}");
+
+    // launchd's own program refuses on a Mac.
+    let programs = Programs {
+        launchctl: "false",
+        systemd_run: "true",
+        systemctl: "true",
+    };
+    let refused = woken(&started_in(state.path(), &echo()), whole, Some(programs)).unwrap_err();
+    assert!(matches!(refused, Unwoken::Refused(_)), "{refused}");
+    let log = std::fs::read_to_string(state.path().join("log")).unwrap();
+    assert!(!log.contains("\nstarted\n"), "{log}");
+    assert!(!log.starts_with("started\n"), "{log}");
 }
 
 #[test]

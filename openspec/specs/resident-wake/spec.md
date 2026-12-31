@@ -115,6 +115,14 @@ Where the user has no service manager, as in a container, weir SHALL start the r
 - **WHEN** a command of a user with no service manager wakes a resident
 - **THEN** the resident runs, and the answer says that no service manager started it, and why
 
+### Requirement: Only a missing socket means no service manager
+
+On Linux weir SHALL take the user to have no service manager only where the path of the user's systemd's socket is missing. Where something lies at that path and takes no connection, as the `/dev/null` that a sandbox lays over it, weir SHALL answer with a refusal and start no resident.
+
+#### Scenario: A sandbox that hides the socket
+- **WHEN** a command wakes a resident in a sandbox that lays `/dev/null` over `systemd/private`
+- **THEN** no resident starts, and the answer is a refusal that names the socket
+
 ### Requirement: A service manager that refuses has no resident start
 
 Where the user's service manager is there and refuses, as launchd refuses each command in a sandbox, weir SHALL start no resident, and SHALL answer with the refusal and its words, apart from a failure and from an absent service manager. Where asking the service manager fails or does not end in time, the wake SHALL fail, take its job away and start no other resident.

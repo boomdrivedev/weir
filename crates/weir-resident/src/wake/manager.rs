@@ -458,17 +458,22 @@ fn program_of(_pid: u32) -> Option<String> {
     None
 }
 
-/// Whether the user's systemd listens in the user's folder `runtime`. One
-/// that this process may not reach is there and refuses it.
-fn listens(runtime: Option<&Path>) -> Result<(), Unstarted> {
+/// Whether the user's systemd listens in the user's folder `runtime`. The user
+/// has none only where its socket's path is missing. A sandbox can lay
+/// `/dev/null` over the socket, which refuses each connection as an ended
+/// manager's socket does, so whatever lies there and takes none refuses this
+/// process.
+pub(crate) fn listens(runtime: Option<&Path>) -> Result<(), Unstarted> {
     let socket = runtime.ok_or_else(absent)?.join("systemd/private");
+    let refused =
+        |error: io::Error| Unstarted::Refused(format!("{}: {error}", socket.display()));
     match UnixStream::connect(&socket) {
         Ok(_) => Ok(()),
         Err(error) => Err(match error.kind() {
-            io::ErrorKind::NotFound | io::ErrorKind::ConnectionRefused => absent(),
-            io::ErrorKind::PermissionDenied => {
-                Unstarted::Refused(format!("{}: {error}", socket.display()))
-            }
+            io::ErrorKind::NotFound => absent(),
+            io::ErrorKind::ConnectionRefused | io::ErrorKind::PermissionDenied => refused(error),
+            // macOS says so of a file that is no socket.
+            _ if error.raw_os_error() == Some(nix::libc::ENOTSOCK) => refused(error),
             _ => Unstarted::Failed(error),
         }),
     }
