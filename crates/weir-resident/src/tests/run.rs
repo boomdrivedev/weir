@@ -467,6 +467,29 @@ fn end_names_the_process_until_the_next_start() {
     });
 }
 
+#[test]
+fn end_names_the_process_before_the_resident_drains() {
+    let state = state();
+    let log = Log::default();
+    at("2026-12-12T05:00:00Z", |clock| {
+        let run = start(state.path(), "0.39.0", clock, &log).unwrap();
+        run.begin_end().unwrap();
+        let named = Some(this(&Running).unwrap());
+        assert_eq!(ending(state.path()), named);
+        // The run goes on until its tool ends it.
+        assert_eq!(log.text(), "");
+        assert!(files(state.path()).contains_key("run"));
+        run.begin_end().unwrap();
+        run.end(idle()).unwrap();
+        assert_eq!(ending(state.path()), named);
+        assert_eq!(log.last_words(), "ends: idle for 600s");
+        assert!(!files(state.path()).contains_key("run"));
+        // A restart in place keeps the process.
+        let _again = start(state.path(), "0.40.0", clock, &log).unwrap();
+        assert_eq!(ending(state.path()), None);
+    });
+}
+
 /// `SIGTERM`, as a run's end names it.
 fn sigterm() -> Why {
     Why::Signal(nix::libc::SIGTERM)

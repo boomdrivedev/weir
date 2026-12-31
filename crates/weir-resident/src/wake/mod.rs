@@ -277,7 +277,8 @@ impl Woken {
 /// waiting for no answer of it. Each ask of the service manager has its bound,
 /// and where one resident of the tool's name and state folder runs already as
 /// the manager's job, it is the answer, and none starts. One that has begun its
-/// end, by [`Run::stop`](crate::run::Run::stop) or
+/// end, by [`Run::begin_end`](crate::run::Run::begin_end),
+/// [`Run::stop`](crate::run::Run::stop) or
 /// [`Run::end`](crate::run::Run::end), is no answer: the wake waits for its
 /// process to go, and then starts the next. The resident starts in the home
 /// folder, or in its state folder where there is no home folder.

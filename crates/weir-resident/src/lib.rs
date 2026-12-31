@@ -179,7 +179,7 @@
 //!   client's ask to take over or to end, and its end with the one line of
 //!   why it ends in its log, which a run killed with no line has its next
 //!   start write. A resident's stop writes that line before it stops any
-//!   task (an-older-client-never-ends-a-newer-resident,
+//!   task, and a tool says that its resident ends before the socket shuts (an-older-client-never-ends-a-newer-resident,
 //!   a-resident-writes-why-it-ends,
 //!   the-service-manager-starts-each-resident).
 //! - **The wake** ([`wake`]): the one call by which a command starts its
@@ -285,6 +285,31 @@
 //!     }
 //!     Err(Unwoken::Failed(error)) => return Err(error),
 //! }
+//! # Ok(())
+//! # }
+//! ```
+//!
+//! # How a tool's resident ends
+//!
+//! A resident that shuts its socket and then finishes its work still runs, and
+//! a command that finds no answer in that time wakes the next one. So the
+//! tool says that its resident ends before the socket shuts, by
+//! [`Run::begin_end`](run::Run::begin_end), and the wake waits for the process
+//! to go. A tool that says it only with [`Run::end`](run::Run::end), after it
+//! has drained, has such a wake answer with the resident that ends:
+//!
+//! ```no_run
+//! # fn main() -> Result<(), weir_resident::run::EndError> {
+//! # use weir_resident::run::{Run, Why};
+//! # fn shut_the_socket() {}
+//! # fn finish_the_work() {}
+//! # fn ends(run: Run, why: Why) -> Result<(), weir_resident::run::EndError> {
+//! let begun = run.begin_end();
+//! shut_the_socket();
+//! finish_the_work();
+//! run.end(why)?;
+//! begun
+//! # }
 //! # Ok(())
 //! # }
 //! ```

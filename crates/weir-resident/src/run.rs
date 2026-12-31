@@ -10,7 +10,9 @@
 //! said why it ended, and then stops the tasks within the tool's bound
 //! (no-wait-on-another-tool-holds-a-resident-past-its-bounds). A restart in
 //! place, which keeps its children and stops no task, goes through
-//! [`Run::end`].
+//! [`Run::end`]. Before any of these, and before its socket shuts, the tool
+//! calls [`Run::begin_end`], so that a wake that finds no answer waits for
+//! this process rather than taking it for the resident.
 //!
 //! A run is marked in `resident/run` while it runs. A run that ends with
 //! no line, as one that the service manager kills does, leaves its mark,
@@ -351,6 +353,17 @@ impl Run {
         }
     }
 
+    /// Says that this process ends: names it in `resident/ending`, so that a
+    /// wake waits for its end and takes it for no answer. A tool calls it
+    /// before its resident shuts its socket or answers no more, however long
+    /// it then drains, and ends the run by [`Run::stop`] or [`Run::end`] after
+    /// that. It writes no line and leaves the run's mark, so a run killed as
+    /// it drains is still one that ended with no line. A call that comes again
+    /// changes nothing.
+    pub fn begin_end(&self) -> Result<(), EndError> {
+        mark_ending(&self.last.state)
+    }
+
     /// Stops the resident: ends the run as [`Run::end`] does, with its line
     /// of why, before it cancels or waits for any of `tasks`, the resident's
     /// own; then stops them within `within`, as [`Tasks::stop`] does, also
@@ -367,9 +380,8 @@ impl Run {
     }
 
     /// Ends the run: writes the one line of why it ends to the log, then names
-    /// this process in `resident/ending`, so that a wake waits for its end and
-    /// takes it for no answer, and removes the run's mark
-    /// (a-resident-writes-why-it-ends). Where the
+    /// this process in `resident/ending`, as [`Run::begin_end`] does before,
+    /// and removes the run's mark (a-resident-writes-why-it-ends). Where the
     /// log does not take the line, the mark stays, so the next start says
     /// that this run ended with no line. A restart in place ends its run
     /// so, with [`Why::TakeOver`], before its exec, since it stops no task;

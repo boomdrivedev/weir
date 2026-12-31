@@ -97,7 +97,7 @@ A wake that waits for another's end SHALL wait longer than that one can take. Wh
 
 ### Requirement: A resident that ends is no answer to a wake
 
-As a resident's run begins its end, weir SHALL name its process in `resident/ending`, with `format: weir-ending/1`, its process id and its start, until the next run starts. A wake of a resident of the whole computer SHALL wait for that process to go and then start the next, and SHALL NOT answer with it. Where it still runs after 30 seconds, the wake SHALL fail, naming its process id.
+As a resident's run ends, or before that as its tool says that it ends, weir SHALL name its process in `resident/ending`, with `format: weir-ending/1`, its process id and its start, until the next run starts. A wake of a resident of the whole computer SHALL wait for that process to go and then start the next, and SHALL NOT answer with it. Where it still runs after 30 seconds, the wake SHALL fail, naming its process id.
 
 #### Scenario: A resident that drains
 - **WHEN** a resident has closed its socket and still finishes its work, and a command wakes the resident
@@ -110,6 +110,18 @@ As a resident's run begins its end, weir SHALL name its process in `resident/end
 #### Scenario: Another process with the number
 - **WHEN** `resident/ending` names a process id that a process with another start has now
 - **THEN** a wake waits for nothing
+
+### Requirement: A tool says that its resident ends before the socket shuts
+
+A tool SHALL be able to have weir name its resident's process in `resident/ending` by a call of its own, before the resident shuts its socket and finishes its work. The call SHALL write no line to the log and SHALL leave the run's mark, and the run SHALL end as any other after it.
+
+#### Scenario: A resident that shuts its socket first
+- **WHEN** a tool says that its resident ends, and the resident then shuts its socket and works on for 10 seconds
+- **THEN** `resident/ending` names its process for the whole of that time, and a wake waits for the process to go
+
+#### Scenario: A resident killed as it finishes its work
+- **WHEN** a tool says that its resident ends, and the resident is killed before its run ends
+- **THEN** the next start writes that the last run ended with no line
 
 ### Requirement: A resident of a user with no service manager says so
 
