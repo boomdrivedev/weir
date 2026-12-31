@@ -87,6 +87,7 @@ fn a_job_starts_only_as_it_is_asked_and_holds_each_text_whole() {
         "<dict><key>TOOL_CONFIG</key><string>/a/b&amp;c</string></dict>",
         "<key>WorkingDirectory</key><string>/home/someone</string>",
         "<key>StandardOutPath</key><string>/state/log</string>",
+        "<key>LaunchOnlyOnce</key><true/>",
     ] {
         assert!(file.contains(held), "{held} in {file}");
     }
@@ -265,6 +266,10 @@ fn a_service_manager_that_refuses_has_no_resident_start() {
     let state = tempfile::tempdir().unwrap();
     let runtime = tempfile::tempdir().unwrap();
     let (_listener, whole) = listened(runtime.path());
+    // One that a killed wake left.
+    std::fs::create_dir(state.path().join("resident")).unwrap();
+    let job = state.path().join("resident/wake.plist");
+    std::fs::write(&job, "a variable's value").unwrap();
     // `false` stands in for a manager's program that refuses each ask.
     let refuses = Programs {
         launchctl: "false",
@@ -276,6 +281,7 @@ fn a_service_manager_that_refuses_has_no_resident_start() {
         panic!("{refused}");
     };
     assert!(why.contains("false ended with"), "{why}");
+    assert!(!job.exists(), "its file is left");
     let log = std::fs::read_to_string(state.path().join("log")).unwrap();
     assert!(!log.contains("\nstarted\n"), "{log}");
     // A line that says who wakes it is followed by why it did not start.

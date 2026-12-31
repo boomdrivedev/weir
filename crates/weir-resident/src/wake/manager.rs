@@ -6,7 +6,8 @@
 //! as a process of its own, which descends from no command.
 //!
 //! The job is loaded for this one start: it stands in no folder that the
-//! manager reads at a sign-in, and nothing starts it a second time. One
+//! manager reads at a sign-in, nothing starts it a second time, and the
+//! manager drops it as the resident ends. One
 //! label for each tool and state folder makes two wakes at once one resident.
 
 use std::collections::BTreeMap;
@@ -23,6 +24,7 @@ use std::time::{Duration, Instant};
 use weir_bounded::Halt;
 
 use super::{Children, RUNTIME};
+use crate::children::sweep::{Processes as _, Running, Started};
 use crate::version::{self, one_line};
 
 /// How long each ask of the service manager may run.
@@ -44,6 +46,13 @@ const KEPT: u64 = 1 << 20;
 /// The file in [`version::FOLDER`] that a wake holds locked, so that two
 /// wakes at once take turns. It holds nothing.
 const TURNS: &str = "wake.lock";
+
+/// The file in [`version::FOLDER`] of a job for launchd, which only the wake
+/// that holds [`TURNS`] writes, and which goes with that wake.
+const JOB: &str = "wake.plist";
+
+/// The program that a process of launchd's runs until it runs its job's.
+const LAUNCHES: &str = "/usr/libexec/xpcproxy";
 
 /// The programs that ask a service manager.
 #[derive(Clone, Copy)]
@@ -150,6 +159,8 @@ impl<'a> Manager<'a> {
         }
         let state = state.canonicalize()?;
         let turn = turn(&state)?;
+        // One that a killed wake left.
+        drop(Written(state.join(version::FOLDER).join(JOB)));
         Ok(Manager {
             programs,
             given,
@@ -248,8 +259,8 @@ impl<'a> Manager<'a> {
         }
         // The file is this user's alone, and goes as soon as launchd has read
         // it.
-        let file = self.file(&plist(&self.label, job).map_err(failed)?)?;
-        let path = file.path().to_str();
+        let file = Written::of(&self.state, &plist(&self.label, job).map_err(failed)?)?;
+        let path = file.0.to_str();
         let path = path.ok_or_else(|| failed("the state folder is no text"))?;
         let target = format!("{domain}/{}", self.label);
         match self.launchctl(&["bootstrap", domain, path]) {
@@ -268,7 +279,8 @@ impl<'a> Manager<'a> {
             .and_then(|printed| {
                 let words = || format!("launchd gave no process id: {}", one_line(printed.trim()));
                 number(&printed).ok_or_else(|| failed(words()))
-            });
+            })
+            .and_then(|pid| self.launched(pid).map(|()| pid));
         if started.is_err() {
             self.remove(domain);
         }
@@ -276,14 +288,23 @@ impl<'a> Manager<'a> {
         started.map(|pid| Service { pid, name })
     }
 
-    /// A file of this user's alone that holds `text`, in the state folder.
-    fn file(&self, text: &str) -> io::Result<tempfile::NamedTempFile> {
-        let mut file = tempfile::Builder::new()
-            .prefix(".weir-")
-            .suffix(".plist")
-            .tempfile_in(&self.state)?;
-        file.write_all(text.as_bytes())?;
-        Ok(file)
+    /// Returns once the process `pid`, which launchd has just started, runs
+    /// its own program. Until then it runs launchd's, which ends where the
+    /// program cannot be run.
+    fn launched(&self, pid: u32) -> Result<(), Unstarted> {
+        loop {
+            match program_of(pid) {
+                Some(program) if program != LAUNCHES => return Ok(()),
+                None if matches!(Running.started(pid), Started::Gone) => {
+                    return Err(ended_at_once())
+                }
+                _ if Instant::now() >= self.until => {
+                    let words = "launchd did not come to run the resident's program";
+                    return Err(io::Error::new(io::ErrorKind::TimedOut, words).into());
+                }
+                _ => std::thread::sleep(LOOK),
+            }
+        }
     }
 
     /// Removes the resident's job from `domain`, by its own label.
@@ -357,6 +378,50 @@ fn asked(
     let words = String::from_utf8_lossy(&ended.stderr);
     let words = one_line(words.trim());
     Ok(Err(format!("{program} ended with {status}: {words}")))
+}
+
+/// A file that goes as this drops.
+struct Written(PathBuf);
+
+impl Written {
+    /// The file [`JOB`] of the state folder `state`, this user's alone, that
+    /// holds `text`.
+    fn of(state: &Path, text: &str) -> io::Result<Written> {
+        let written = Written(state.join(version::FOLDER).join(JOB));
+        let mut file = OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .mode(0o600)
+            .open(&written.0)?;
+        file.write_all(text.as_bytes())?;
+        Ok(written)
+    }
+}
+
+impl Drop for Written {
+    fn drop(&mut self) {
+        // Where it stays, the next wake removes it.
+        let _ = std::fs::remove_file(&self.0);
+    }
+}
+
+/// The program that the process `pid` runs, by its path: none where the system
+/// does not say it.
+#[cfg(target_os = "macos")]
+fn program_of(pid: u32) -> Option<String> {
+    let mut path = vec![0_u8; libc::PROC_PIDPATHINFO_MAXSIZE as usize];
+    let size = u32::try_from(path.len()).ok()?;
+    // SAFETY: the call writes at most `size` bytes to `path`.
+    let length =
+        unsafe { libc::proc_pidpath(i32::try_from(pid).ok()?, path.as_mut_ptr().cast(), size) };
+    path.truncate(usize::try_from(length).ok().filter(|length| *length > 0)?);
+    Some(String::from_utf8_lossy(&path).into_owned())
+}
+
+/// None: launchd starts nothing here.
+#[cfg(not(target_os = "macos"))]
+fn program_of(_pid: u32) -> Option<String> {
+    None
 }
 
 /// Whether the user's systemd listens in the user's folder `runtime`. One
@@ -485,7 +550,7 @@ pub(crate) fn unit(label: &str, job: &Job) -> Vec<OsString> {
 
 /// The file of `job` for launchd, under the label `label`, or the words of
 /// what it cannot hold. It says nothing of when launchd starts the job, so
-/// launchd starts it only as it is asked.
+/// launchd starts it only as it is asked, once, and drops it as it ends.
 pub(crate) fn plist(label: &str, job: &Job) -> Result<String, String> {
     let mut args = text(job.program.as_os_str())?;
     for arg in job.args {
@@ -515,6 +580,7 @@ pub(crate) fn plist(label: &str, job: &Job) -> Result<String, String> {
 <key>WorkingDirectory</key>{folder}
 <key>StandardOutPath</key>{log}
 <key>StandardErrorPath</key>{log}
+<key>LaunchOnlyOnce</key><true/>
 <key>AbandonProcessGroup</key><{outlive}/>
 <key>ProcessType</key><string>Interactive</string>
 <key>LimitLoadToSessionType</key><array><string>Aqua</string><string>Background</string></array>

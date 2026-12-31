@@ -47,11 +47,15 @@ weir SHALL have the user's service manager start a resident of the whole compute
 
 ### Requirement: A wake's job is for one start and leaves nothing
 
-Each ask SHALL end within 5 seconds, and all of one wake within 30. The job SHALL be loaded for this one start, from no folder that is read at a sign-in, and SHALL start the resident no second time. A file that weir writes for it SHALL be gone as the wake returns.
+Each ask SHALL end within 5 seconds, and all of one wake within 30. The job SHALL be loaded for this one start, from no folder that is read at a sign-in, and SHALL start the resident no second time. The service manager SHALL drop the job as the resident ends. A file that weir writes for it SHALL be gone as the wake returns, and one that a killed wake left SHALL be gone after the next.
 
 #### Scenario: What a wake leaves
 - **WHEN** a wake has returned
 - **THEN** no file that weir wrote for the service manager is in the tool's state folder
+
+#### Scenario: A resident that has ended
+- **WHEN** a resident that launchd started ends
+- **THEN** launchd holds no job of it, and nothing can start it again but a wake
 
 ### Requirement: A tool says whether its resident's children outlive it
 
@@ -110,6 +114,10 @@ Where the user's service manager is there and refuses, as launchd refuses each c
 #### Scenario: A service manager's program that does not start
 - **WHEN** a command wakes a resident, and the program that asks the service manager does not start
 - **THEN** no resident starts, and the wake fails, naming the program
+
+#### Scenario: A resident's program that cannot be run
+- **WHEN** the service manager takes a job, and the system refuses to run the resident's program
+- **THEN** the wake fails, and no job is left
 
 ### Requirement: A resident of a run keeps all of the run
 

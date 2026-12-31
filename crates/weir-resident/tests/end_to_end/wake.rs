@@ -334,11 +334,7 @@ fn two_wakes_at_once_are_one_resident_and_an_ended_one_is_woken_again() {
         assert_eq!(one.held(), other.held());
     }
     // launchd's job file goes with the wake.
-    let left = std::fs::read_dir(at.join("state")).unwrap();
-    for entry in left {
-        let name = entry.unwrap().file_name().into_string().unwrap();
-        assert!(!name.ends_with(".plist"), "{name}");
-    }
+    assert!(!at.join("state/resident/wake.plist").exists());
     assert!(one.runs().unwrap());
     std::fs::write(at.join("stop"), "").unwrap();
     while one.runs().unwrap() || other.runs().unwrap() {
