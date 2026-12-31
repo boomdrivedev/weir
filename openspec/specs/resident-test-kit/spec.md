@@ -27,11 +27,15 @@ A kit SHALL give its test a data folder and a state folder of its own, each made
 
 ### Requirement: A kit's folder goes once nothing writes in it
 
-At its end after a test that returned, a kit SHALL wait for each call that still runs on its blocking pool, at most 5 seconds on the system's clock, before it removes the state folder. Where the folder does not go, the test SHALL fail, naming each file that is still there by its path in the folder.
+At its end after a test that returned, a kit SHALL wait for each call that still runs on its blocking pool, at most 5 seconds on the system's clock, before it removes the state folder. Where a call still runs then, the test SHALL fail, saying so. Where the folder does not go, the test SHALL fail, naming each file that is still there by its path in the folder.
 
 #### Scenario: A call that still writes
 - **WHEN** a kit's test returns while a call on the blocking pool still writes files in the state folder
 - **THEN** each write of the call succeeds, and the folder is then gone
+
+#### Scenario: A call that hangs
+- **WHEN** a kit's test returns while a call on the blocking pool waits for what never comes
+- **THEN** the kit's end waits 5 seconds, and the test fails, saying that the call still ran
 
 #### Scenario: A file that stays
 - **WHEN** a kit's state folder still holds `a-file` and `stores/kit_local/log`

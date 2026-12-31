@@ -39,7 +39,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::pin::pin;
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use livestore_schema::SchemaBuilder;
 use time::OffsetDateTime;
@@ -372,11 +372,21 @@ impl Ending {
     /// watch stops, the runtime shuts, the folder goes, and the test fails
     /// where the kit kept a failure. A call on the blocking pool ignores the
     /// runtime's end and may still write in the folder, so the end waits for
-    /// each, at most [`STILL`], and only then takes the folder away.
+    /// each, at most [`STILL`], and only then takes the folder away. The test
+    /// fails where one still runs then.
     fn close(mut self) {
         self.kit.0.watch.stop();
         if let Some(runtime) = self.runtime.take() {
+            let begun = Instant::now();
             runtime.shutdown_timeout(STILL);
+            // It gives no word of what it left, and returns sooner where it
+            // left nothing.
+            if begun.elapsed() >= STILL {
+                self.kit.0.watch.fail(format!(
+                    "a call on the blocking pool still ran {}s after the test's end",
+                    STILL.as_secs()
+                ));
+            }
         }
         if let Some(state) = self.state.take() {
             let folder = state.path().to_path_buf();

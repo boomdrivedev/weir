@@ -89,6 +89,26 @@ mod end {
     }
 
     #[test]
+    fn a_call_that_hangs_past_the_end_fails_the_test() {
+        let (release, held) = mpsc::channel::<()>();
+        let caught = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            kit::run(Setup::default(), |_kit| async move {
+                let (begun, begins) = tokio::sync::oneshot::channel();
+                tokio::task::spawn_blocking(move || {
+                    let _ = begun.send(());
+                    let _ = held.recv();
+                });
+                begins.await.unwrap();
+            })
+        }));
+        drop(release);
+        let payload = caught.expect_err("the test fails at the kit's end");
+        let words = payload.downcast_ref::<String>().cloned();
+        let words = words.unwrap_or_default();
+        assert!(words.contains("the blocking pool still ran"), "{words}");
+    }
+
+    #[test]
     fn names_what_is_still_there() {
         let folder = tempfile::tempdir().unwrap();
         let at = folder.path();
