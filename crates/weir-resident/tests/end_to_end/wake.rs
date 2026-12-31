@@ -6,19 +6,24 @@
 //! holds the scratch folder's own number, and a test removes that job alone.
 //!
 //! The merge queue runs the tests in a sandbox, where launchd refuses each
-//! job. So what a resident holds is tested with no service manager, and a test
-//! that asks the real one holds it to either answer.
+//! job. So what a resident holds is tested with no service manager, and each
+//! test that asks the real one is ignored there: the task `test-manager` runs
+//! them outside of a sandbox, and each fails where the service manager does
+//! not take its job.
 
 use std::fs::File;
 use std::os::fd::AsRawFd as _;
 use std::os::unix::process::CommandExt as _;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
+use std::time::Instant;
 
 use nix::sys::signal::{killpg, Signal};
 use nix::unistd::{getpgid, getsid, setsid, Pid};
 use weir_resident::kit;
-use weir_resident::wake::{wake, wake_with_no_manager, Children, Held, Serves, Unwoken, Wake};
+use weir_resident::wake::{
+    label_of, wake, wake_with_no_manager, Children, Held, Serves, Unwoken, Wake, Woken,
+};
 
 use crate::support::{appears, ended, parent, runs, LOOK};
 
@@ -65,6 +70,7 @@ cd_at=$(pwd -P)
   echo "key=${WEIR_RESIDENT_TEST_KEY-none}"
   echo "needed=${WEIR_RESIDENT_TEST_NEEDED-none}"
   if ( : >&9 ) 2>/dev/null; then echo "file=held"; else echo "file=none"; fi
+  if [ "${TMPDIR-}" = "$1/scratch" ]; then echo "scratch=held"; else echo "scratch=none"; fi
   echo "folder=$cd_at"
 } > "$1/held.part"
 mv "$1/held.part" "$1/held"
@@ -80,18 +86,22 @@ struct Scene {
     waker: Child,
     resident: u32,
     folder: tempfile::TempDir,
+    /// The resident's job, where the real service manager starts it.
+    _job: Option<Job>,
 }
 
 impl Scene {
     /// Runs the waker as the leader of a session of its own, with the run's
     /// variables and an inherited file, until its resident says what it
-    /// holds, or until the service manager refuses it.
+    /// holds.
     fn new(how: How) -> Scene {
         let folder = tempfile::tempdir().unwrap();
         let at = folder.path();
         std::fs::create_dir(at.join("home")).unwrap();
         std::fs::create_dir(at.join("state")).unwrap();
+        std::fs::create_dir(at.join("scratch")).unwrap();
         std::fs::write(at.join("resident.sh"), RESIDENT).unwrap();
+        let job = matches!(how, How::Managed).then(|| Job::of(&at.join("state")));
         let inherited = File::create(at.join("inherited")).unwrap();
         let mut waker = Command::new(std::env::current_exe().unwrap());
         waker
@@ -99,6 +109,7 @@ impl Scene {
             .env(WAKES, at)
             .env(HOW, format!("{how:?}"))
             .env("HOME", at.join("home"))
+            .env("TMPDIR", at.join("scratch"))
             .envs(OF_THE_RUN)
             .env(NEEDED.0, NEEDED.1)
             .stdin(Stdio::null())
@@ -120,10 +131,11 @@ impl Scene {
             waker: waker.spawn().unwrap(),
             resident: 0,
             folder,
+            _job: job,
         };
         assert!(appears(&scene.file("answered")), "the wake gave no answer");
-        if scene.file("refused").exists() {
-            return scene;
+        if let Ok(why) = std::fs::read_to_string(scene.file("refused")) {
+            panic!("{NOT_TAKEN}: {why}");
         }
         scene.resident = scene.read("woken").parse().unwrap();
         assert!(appears(&scene.file("held")), "the resident does not run");
@@ -198,26 +210,68 @@ impl Drop for Scene {
         if matches!(self.waker.try_wait(), Ok(None)) {
             self.end_waker();
         }
-        if let Ok(by) = std::fs::read_to_string(self.file("by")) {
-            remove_job(&by);
+    }
+}
+
+/// What a test says whose job the real service manager does not take.
+const NOT_TAKEN: &str =
+    "this test asks the real service manager, so run it outside of a sandbox (test-manager)";
+
+/// The name of the tests' resident.
+const NAME: &str = "tool host";
+
+/// The job of a test's resident, which goes from the service manager as this
+/// drops, by its own label, however the test ended.
+struct Job(String);
+
+impl Job {
+    /// The job of the resident whose state folder is `state`.
+    fn of(state: &Path) -> Job {
+        Job(label_of(NAME, state).unwrap())
+    }
+
+    /// The job's names: on a Mac one in each of launchd's domains of the user.
+    fn names(&self) -> Vec<String> {
+        if cfg!(target_os = "macos") {
+            let user = nix::unistd::getuid();
+            return ["gui", "user"]
+                .map(|domain| format!("{domain}/{user}/{}", self.0))
+                .to_vec();
+        }
+        vec![format!("{}.service", self.0)]
+    }
+
+    /// Whether the service manager holds the job still.
+    fn stands(&self) -> bool {
+        self.names().iter().any(|name| {
+            if cfg!(target_os = "macos") {
+                return asks("/bin/launchctl", &["print", name]).0;
+            }
+            let shows = ["--user", "show", "--property=LoadState", "--value", name];
+            asks("systemctl", &shows).1.trim() != "not-found"
+        })
+    }
+}
+
+impl Drop for Job {
+    fn drop(&mut self) {
+        for name in self.names() {
+            if cfg!(target_os = "macos") {
+                asks("/bin/launchctl", &["bootout", &name]);
+            } else {
+                asks("systemctl", &["--user", "stop", &name]);
+            }
         }
     }
 }
 
-/// Removes the job that `by`, the words of a wake's answer, names. launchd
-/// keeps a job whose process ended, and systemd keeps none.
-fn remove_job(by: &str) {
-    let label = by.strip_prefix("as the service ");
-    let Some(label) = label.filter(|_| cfg!(target_os = "macos")) else {
-        return;
-    };
-    let user = nix::unistd::getuid();
-    // The answer names its domain too.
-    assert!(label.contains(&format!("/{user}/")), "{label}");
-    let _ = Command::new("/bin/launchctl")
-        .args(["bootout", label])
-        .stderr(Stdio::null())
-        .status();
+/// Whether `program` with `args` succeeds, and what it prints.
+fn asks(program: &str, args: &[&str]) -> (bool, String) {
+    let ended = Command::new(program).args(args).output();
+    ended.map_or((false, String::new()), |ended| {
+        let printed = String::from_utf8_lossy(&ended.stdout).into_owned();
+        (ended.status.success(), printed)
+    })
 }
 
 /// The whole path of the home folder of the scene in `folder`.
@@ -227,20 +281,10 @@ fn home(folder: &Path) -> PathBuf {
 
 #[test]
 fn a_resident_of_the_computer_holds_nothing_of_its_waker_and_outlives_it() {
-    holds_nothing_and_outlives(Scene::new(How::Alone));
-}
-
-#[test]
-fn the_service_manager_starts_a_resident_of_the_computer_or_none_starts() {
-    let scene = Scene::new(How::Managed);
-    if !scene.file("refused").exists() {
-        return holds_nothing_and_outlives(scene);
-    }
-    let why = scene.read("refused");
-    assert!(why.starts_with("the service manager refuses"), "{why}");
-    let log = scene.read("state/log");
-    assert!(!log.contains("the resident's own line"), "{log}");
-    assert!(!scene.file("held").exists(), "a resident started");
+    let scene = Scene::new(How::Alone);
+    let by = scene.read("by");
+    assert!(by.contains("by no service manager: "), "{by}");
+    holds_nothing_and_outlives(scene);
 }
 
 /// Holds the resident of `scene` to nothing of its waker's, and to its run
@@ -250,7 +294,7 @@ fn holds_nothing_and_outlives(mut scene: Scene) {
     assert_eq!(
         held,
         format!(
-            "mark=none\nport=none\nkey=none\nneeded=needed\nfile=none\nfolder={}\n",
+            "mark=none\nport=none\nkey=none\nneeded=needed\nfile=none\nscratch=none\nfolder={}\n",
             home(scene.folder.path()).display()
         )
     );
@@ -261,14 +305,6 @@ fn holds_nothing_and_outlives(mut scene: Scene) {
     let named = scene.logged();
     for (name, _) in OF_THE_RUN {
         assert!(!named.contains(&name.to_string()), "{named:?}");
-    }
-
-    // The waker runs still, so a child of its would name it as its parent.
-    let by = scene.read("by");
-    if by.starts_with("as the service ") {
-        assert_ne!(parent(scene.resident), Some(scene.waker.id()), "{by}");
-    } else {
-        assert!(by.contains("by no service manager: "), "{by}");
     }
 
     scene.end_waker();
@@ -284,80 +320,162 @@ echo "$$" >> "$1/started"
 while [ -d "$1" ] && [ ! -e "$1/stop" ]; do sleep 0.05; done
 "#;
 
-/// Removes the job of the label that it holds as it drops.
-struct Jobs(Vec<String>);
+/// The tests that ask the real service manager.
+mod managed {
+    use super::*;
 
-impl Drop for Jobs {
-    fn drop(&mut self) {
-        for by in &self.0 {
-            remove_job(by);
-        }
-    }
-}
-
-#[test]
-fn two_wakes_at_once_are_one_resident_and_an_ended_one_is_woken_again() {
-    // Before the folder, so that it drops after it.
-    let mut jobs = Jobs(Vec::new());
-    let folder = tempfile::tempdir().unwrap();
-    let at = folder.path();
-    std::fs::write(at.join("resident.sh"), LASTS).unwrap();
-    std::fs::create_dir(at.join("state")).unwrap();
-    let wakes = || {
-        let script = at.join("resident.sh");
+    /// The wake of the script `script` for the scratch folder `at`.
+    fn wakes(at: &Path, script: &Path, children: Children) -> Result<Woken, Unwoken> {
         wake(&Wake {
-            name: "tool host",
+            name: NAME,
             program: Path::new("/bin/sh"),
             args: &[script.as_os_str(), at.as_os_str()],
             state: &at.join("state"),
             log: Path::new("log"),
             needs: &[],
             serves: Serves::Computer,
-            children: Children::EndWithIt,
+            children,
         })
-    };
-    let (one, other) = std::thread::scope(|scope| {
-        let one = scope.spawn(wakes);
-        let other = scope.spawn(wakes);
-        (one.join().unwrap(), other.join().unwrap())
-    });
-    if let (Err(Unwoken::Refused(_)), Err(Unwoken::Refused(_))) = (&one, &other) {
-        assert!(!at.join("started").exists(), "a resident started");
-        return;
     }
-    let (mut one, mut other) = (one.unwrap(), other.unwrap());
-    jobs.0.push(one.held().to_string());
-    jobs.0.push(other.held().to_string());
-    let managed = [&one, &other].map(|woken| matches!(woken.held(), Held::Service(_)));
-    if managed == [true, true] {
+
+    /// The resident that the real service manager started, or the test fails.
+    fn managed(woken: Result<Woken, Unwoken>) -> Woken {
+        let woken = woken.unwrap_or_else(|why| panic!("{NOT_TAKEN}: {why}"));
+        let taken = matches!(woken.held(), Held::Service(_));
+        assert!(taken, "{NOT_TAKEN}: it started {}", woken.held());
+        woken
+    }
+
+    /// Returns once `woken` has ended.
+    fn waits_for(woken: &mut Woken) {
+        assert!(ended(woken.pid()), "the resident still runs");
+        while woken.runs().unwrap() {
+            std::thread::sleep(LOOK);
+        }
+    }
+
+    /// Whether the service manager drops `job` in time.
+    fn dropped(job: &Job) -> bool {
+        let until = Instant::now() + kit::LIMIT;
+        while job.stands() {
+            if Instant::now() >= until {
+                return false;
+            }
+            std::thread::sleep(LOOK);
+        }
+        true
+    }
+
+    /// A scratch folder with a state folder and the script `script`, and the
+    /// job of a resident there.
+    fn scratch(script: &str) -> (Job, tempfile::TempDir, PathBuf) {
+        let folder = tempfile::tempdir().unwrap();
+        let file = folder.path().join("resident.sh");
+        std::fs::write(&file, script).unwrap();
+        std::fs::create_dir(folder.path().join("state")).unwrap();
+        (Job::of(&folder.path().join("state")), folder, file)
+    }
+
+    #[test]
+    #[ignore = "asks the real service manager, which refuses a sandbox"]
+    fn a_resident_descends_from_no_command_and_outlives_its_waker() {
+        let scene = Scene::new(How::Managed);
+        let by = scene.read("by");
+        assert!(by.starts_with("as the service "), "{NOT_TAKEN}: {by}");
+        assert_ne!(parent(scene.resident), Some(scene.waker.id()), "{by}");
+        holds_nothing_and_outlives(scene);
+    }
+
+    #[test]
+    #[ignore = "asks the real service manager, which refuses a sandbox"]
+    fn two_wakes_at_once_are_one_resident_and_an_ended_one_is_woken_again() {
+        let (job, folder, script) = scratch(LASTS);
+        let at = folder.path();
+        let wakes = || wakes(at, &script, Children::EndWithIt);
+        let (one, other) = std::thread::scope(|scope| {
+            let one = scope.spawn(wakes);
+            let other = scope.spawn(wakes);
+            (one.join().unwrap(), other.join().unwrap())
+        });
+        let (mut one, mut other) = (managed(one), managed(other));
         assert_eq!(one.pid(), other.pid());
         assert_eq!(one.held(), other.held());
+        // launchd's job file goes with the wake.
+        assert!(!at.join("state/resident/wake.plist").exists());
+        assert!(one.runs().unwrap() && other.runs().unwrap());
+        assert!(appears(&at.join("started")));
+        std::fs::write(at.join("stop"), "").unwrap();
+        waits_for(&mut one);
+        waits_for(&mut other);
+        assert!(dropped(&job), "the ended resident's job stands");
+
+        std::fs::remove_file(at.join("stop")).unwrap();
+        let mut again = managed(wakes());
+        assert_ne!(again.pid(), one.pid());
+        let started = || std::fs::read_to_string(at.join("started")).unwrap();
+        while started().lines().count() < 2 {
+            std::thread::sleep(LOOK);
+        }
+        assert_eq!(started(), format!("{}\n{}\n", one.pid(), again.pid()));
+        std::fs::write(at.join("stop"), "").unwrap();
+        waits_for(&mut again);
+        assert!(dropped(&job), "the ended resident's job stands");
     }
-    // launchd's job file goes with the wake.
-    assert!(!at.join("state/resident/wake.plist").exists());
-    assert!(one.runs().unwrap());
-    std::fs::write(at.join("stop"), "").unwrap();
-    while one.runs().unwrap() || other.runs().unwrap() {
-        std::thread::sleep(LOOK);
+
+    /// A script that stands in for a resident that starts a terminal: it
+    /// writes the terminal's process id and ends once `stop` is there. The
+    /// terminal ends by itself once the folder `$1` goes.
+    const STARTS: &str = r#"
+( while [ -d "$1" ]; do sleep 0.05; done ) &
+echo "$!" > "$1/terminal.part"
+mv "$1/terminal.part" "$1/terminal"
+while [ -d "$1" ] && [ ! -e "$1/stop" ]; do sleep 0.05; done
+"#;
+
+    #[test]
+    #[ignore = "asks the real service manager, which refuses a sandbox"]
+    fn a_residents_children_outlive_it_where_its_tool_says_so() {
+        for children in [Children::OutliveIt, Children::EndWithIt] {
+            let (job, folder, script) = scratch(STARTS);
+            let at = folder.path();
+            let mut resident = managed(wakes(at, &script, children));
+            assert!(appears(&at.join("terminal")));
+            let terminal = std::fs::read_to_string(at.join("terminal")).unwrap();
+            let terminal: u32 = terminal.trim().parse().unwrap();
+            std::fs::write(at.join("stop"), "").unwrap();
+            waits_for(&mut resident);
+            // Whatever the service manager ends goes before the job does.
+            assert!(cfg!(target_os = "linux") || dropped(&job));
+            match children {
+                Children::OutliveIt => assert!(runs(terminal), "the terminal ended"),
+                Children::EndWithIt => assert!(ended(terminal), "the terminal runs on"),
+            }
+            drop(folder);
+            assert!(ended(terminal), "the terminal still runs");
+        }
     }
-    if managed != [true, true] {
-        // No service manager answers here, so no job is there to start again.
-        return;
-    }
-    let started = || std::fs::read_to_string(at.join("started")).unwrap();
-    assert_eq!(started(), format!("{}\n", one.pid()));
-    std::fs::remove_file(at.join("stop")).unwrap();
-    let mut again = wakes().unwrap();
-    jobs.0.push(again.held().to_string());
-    assert_ne!(again.pid(), one.pid());
-    assert_eq!(again.held(), one.held());
-    while started().lines().count() < 2 {
-        std::thread::sleep(LOOK);
-    }
-    assert_eq!(started(), format!("{}\n{}\n", one.pid(), again.pid()));
-    std::fs::write(at.join("stop"), "").unwrap();
-    while again.runs().unwrap() {
-        std::thread::sleep(LOOK);
+
+    #[test]
+    #[ignore = "asks the real service manager, which refuses a sandbox"]
+    fn a_program_that_cannot_be_run_is_no_resident() {
+        let (job, folder, script) = scratch(LASTS);
+        // The script's own mode lets nobody run it.
+        let failed = wake(&Wake {
+            name: NAME,
+            program: &script,
+            args: &[],
+            state: &folder.path().join("state"),
+            log: Path::new("log"),
+            needs: &[],
+            serves: Serves::Computer,
+            children: Children::EndWithIt,
+        });
+        match failed {
+            Err(Unwoken::Failed(_)) => {}
+            Err(why) => panic!("{NOT_TAKEN}: {why}"),
+            Ok(woken) => panic!("it started {}", woken.held()),
+        }
+        assert!(dropped(&job), "its job stands");
     }
 }
 
@@ -367,7 +485,7 @@ fn a_resident_of_a_run_keeps_all_of_the_run() {
     assert_eq!(
         scene.read("held"),
         format!(
-            "mark=run-7\nport=port-4242\nkey=a-made-up-key\nneeded=needed\nfile=held\nfolder={}\n",
+            "mark=run-7\nport=port-4242\nkey=a-made-up-key\nneeded=needed\nfile=held\nscratch=held\nfolder={}\n",
             home(scene.folder.path()).display()
         )
     );
@@ -392,7 +510,7 @@ fn a_waker() {
     let script = folder.join("resident.sh");
     let how = std::env::var(HOW).unwrap();
     let asked = Wake {
-        name: "tool host",
+        name: NAME,
         program: Path::new("/bin/sh"),
         args: &[script.as_os_str(), folder.as_os_str()],
         state: &folder.join("state"),
@@ -427,7 +545,7 @@ fn a_program_that_is_not_there_is_named() {
     let state = tempfile::tempdir().unwrap();
     let program = state.path().join("absent");
     let refused = wake(&Wake {
-        name: "tool host",
+        name: NAME,
         program: &program,
         args: &[],
         state: state.path(),

@@ -299,6 +299,14 @@ pub fn wake_with_no_manager(wake: &Wake) -> Result<Woken, Unwoken> {
     woken(wake, std::env::vars_os(), None)
 }
 
+/// The label of the job that [`wake`] has the service manager start for the
+/// resident `name` of the state folder `state`, which stands: what a test
+/// that asks the real one takes away again, by this label alone.
+#[cfg(feature = "kit")]
+pub fn label_of(name: &str, state: &Path) -> io::Result<String> {
+    Ok(manager::label(name, &state.canonicalize()?))
+}
+
 /// [`wake`] from the environment `whole`, by the service manager's programs
 /// `programs`, or with no service manager.
 pub(crate) fn woken(
