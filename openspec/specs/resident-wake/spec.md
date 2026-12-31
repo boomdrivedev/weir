@@ -39,7 +39,7 @@ weir SHALL start a resident of the whole computer in a process group of its own,
 
 ### Requirement: The service manager starts a resident of the computer
 
-weir SHALL have the user's service manager start a resident of the whole computer, so that it never descends from its waker: launchd on a Mac, in the domain `gui/<uid>`, else `user/<uid>`, and the user's systemd on Linux. Each ask SHALL end within 5 seconds. The job SHALL be loaded for this one start, from no folder that is read at a sign-in, and SHALL start the resident no second time. A file that weir writes for it SHALL be gone as the wake returns.
+weir SHALL have the user's service manager start a resident of the whole computer, so that it never descends from its waker: launchd on a Mac, in the domain `gui/<uid>`, else `user/<uid>`, and the user's systemd on Linux. Each ask SHALL end within 5 seconds, and all of one wake within 30. The job SHALL be loaded for this one start, from no folder that is read at a sign-in, and SHALL start the resident no second time. A file that weir writes for it SHALL be gone as the wake returns.
 
 #### Scenario: A service manager that answers
 - **WHEN** a command wakes a resident, and the user's service manager takes it
@@ -56,6 +56,8 @@ A tool SHALL say with each wake whether the processes that its resident started 
 ### Requirement: Two wakes at once are one resident
 
 The job's label SHALL be one for each resident's name and state folder. Where the job runs, a wake SHALL answer with its process and start none. Where it stands and has ended, a wake SHALL load it anew, with the program that the wake gives.
+
+A wake that waits for another's end SHALL wait longer than that one can take.
 
 #### Scenario: Two commands at once
 - **WHEN** two commands wake the resident of one state folder at once, and the service manager takes it
@@ -75,7 +77,7 @@ Where the user has no service manager, as in a container, weir SHALL start the r
 
 ### Requirement: A service manager that refuses has no resident start
 
-Where the user's service manager is there and refuses, as launchd refuses each command in a sandbox, weir SHALL start no resident, and SHALL answer with the refusal and its words, apart from a failure and from an absent service manager. Where asking the service manager fails or does not end in time, the wake SHALL fail and start no other resident.
+Where the user's service manager is there and refuses, as launchd refuses each command in a sandbox, weir SHALL start no resident, and SHALL answer with the refusal and its words, apart from a failure and from an absent service manager. Where asking the service manager fails or does not end in time, the wake SHALL fail, take its job away and start no other resident.
 
 #### Scenario: A command in a sandbox
 - **WHEN** a command wakes a resident, and the service manager refuses its job

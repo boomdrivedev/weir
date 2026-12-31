@@ -226,6 +226,27 @@ fn a_service_manager_that_refuses_has_no_resident_start() {
 }
 
 #[test]
+fn a_wake_whose_service_manager_stands_still_fails_and_leaves_no_resident() {
+    let state = tempfile::tempdir().unwrap();
+    let runtime = tempfile::tempdir().unwrap();
+    let (_listener, whole) = listened(runtime.path());
+    // `yes` stands in for a manager's program that never ends.
+    let stands = Programs {
+        launchctl: "yes",
+        systemd_run: "yes",
+        systemctl: "yes",
+    };
+    let failed = woken(&started_in(state.path(), &echo()), whole, Some(stands)).unwrap_err();
+    assert!(matches!(failed, Unwoken::Failed(_)), "{failed}");
+    assert!(
+        failed.to_string().contains("did not end within"),
+        "{failed}"
+    );
+    let log = std::fs::read_to_string(state.path().join("log")).unwrap();
+    assert!(!log.contains("\nstarted\n"), "{log}");
+}
+
+#[test]
 fn a_service_manager_that_cannot_be_asked_is_a_failure_and_no_resident_starts() {
     let state = tempfile::tempdir().unwrap();
     let runtime = tempfile::tempdir().unwrap();

@@ -28,8 +28,12 @@ use crate::version::{self, one_line};
 /// How long each ask of the service manager may run.
 const ASK: Duration = Duration::from_secs(5);
 
-/// How long a wake waits for another wake of the same resident.
-const TURN: Duration = Duration::from_secs(15);
+/// How long the asks of one wake may take together.
+const WAKE: Duration = Duration::from_secs(30);
+
+/// How long a wake waits for another wake of the same resident: longer than
+/// that one can take, with what it cleans up past [`WAKE`].
+const TURN: Duration = Duration::from_secs(60);
 
 /// The pause between two looks at whether the other wake is done.
 const LOOK: Duration = Duration::from_millis(10);
@@ -104,6 +108,8 @@ pub(crate) struct Manager<'a> {
     state: PathBuf,
     /// The label of the resident's job.
     pub label: String,
+    /// When the asks of this wake end.
+    until: Instant,
     _turn: File,
 }
 
@@ -127,6 +133,7 @@ impl<'a> Manager<'a> {
             given,
             label: label(name, &state),
             state,
+            until: Instant::now() + WAKE,
             _turn: turn,
         })
     }
@@ -235,43 +242,74 @@ impl<'a> Manager<'a> {
     /// Removes the resident's job from `domain`, by its own label.
     fn remove(&self, domain: &str) {
         // Where it stays, the next bootstrap is refused and says so.
-        let _ = self.launchctl(&["bootout", &format!("{domain}/{}", self.label)]);
+        let mut command = Command::new(self.programs.launchctl);
+        command.args(["bootout", &format!("{domain}/{}", self.label)]);
+        let _ = asked(&mut command, self.given, ASK);
     }
 
     /// [`Manager::start`] through the user's systemd, in a service of its
     /// own, which goes once the resident has ended. Each variable goes by
-    /// its name, so that no argument holds a value.
+    /// its name, so that no argument holds a value. No service is left where
+    /// this fails.
     fn systemd(&self, job: &Job) -> Result<u32, Unstarted> {
         let mut command = Command::new(self.programs.systemd_run);
         command.args(unit(&self.label, job));
         // The manager answered this process a moment ago, so it refuses none
         // here: the resident did not start.
-        self.ask(&mut command)?.map_err(failed)?;
-        self.running()?
-            .ok_or_else(|| failed("the resident ended as it started"))
+        let started = self
+            .ask(&mut command)
+            .and_then(|ended| ended.map_err(failed))
+            .and_then(|_| self.running())
+            .and_then(|pid| pid.ok_or_else(|| failed("the resident ended as it started")));
+        if started.is_err() {
+            // One whose ask was cut short can start its service still.
+            let mut command = Command::new(self.programs.systemctl);
+            command
+                .args(["--user", "--no-block", "stop"])
+                .arg(format!("{}.service", self.label));
+            let _ = asked(&mut command, self.given, ASK);
+        }
+        started
     }
 
-    /// Runs `command` to its end, at most [`ASK`]: what it printed, or its
-    /// words where it refused. Fails where the command did not start or was
-    /// still running.
+    /// [`asked`], at most [`ASK`] and within this wake's [`WAKE`].
     fn ask(&self, command: &mut Command) -> Result<Result<String, String>, Unstarted> {
-        let program = command.get_program().to_string_lossy().into_owned();
-        command.env_clear().envs(self.given).stdin(Stdio::null());
-        let ended =
-            weir_bounded::output_kept(command, ASK, KEPT, &Halt::default()).map_err(|error| {
-                io::Error::new(error.kind(), format!("{program} did not start: {error}"))
-            })?;
-        let Some(status) = ended.status.filter(|_| ended.stopped.is_none()) else {
-            let words = format!("{program} did not end within {}s", ASK.as_secs());
+        let left = self.until.saturating_duration_since(Instant::now());
+        if left.is_zero() {
+            let words = format!("the wake did not end within {}s", WAKE.as_secs());
             return Err(io::Error::new(io::ErrorKind::TimedOut, words).into());
-        };
-        if status.success() {
-            return Ok(Ok(String::from_utf8_lossy(&ended.stdout).into_owned()));
         }
-        let words = String::from_utf8_lossy(&ended.stderr);
-        let words = one_line(words.trim());
-        Ok(Err(format!("{program} ended with {status}: {words}")))
+        asked(command, self.given, ASK.min(left))
     }
+}
+
+/// Runs `command` with the variables `given` to its end, at most `limit`: what
+/// it printed, or its words where it refused. Fails where the command did not
+/// start or was still running.
+fn asked(
+    command: &mut Command,
+    given: &BTreeMap<OsString, OsString>,
+    limit: Duration,
+) -> Result<Result<String, String>, Unstarted> {
+    let program = command.get_program().to_string_lossy().into_owned();
+    command.env_clear().envs(given).stdin(Stdio::null());
+    let ended =
+        weir_bounded::output_kept(command, limit, KEPT, &Halt::default()).map_err(|error| {
+            io::Error::new(error.kind(), format!("{program} did not start: {error}"))
+        })?;
+    let Some(status) = ended.status.filter(|_| ended.stopped.is_none()) else {
+        let words = format!(
+            "{program} did not end within {}s",
+            limit.as_secs_f32().ceil()
+        );
+        return Err(io::Error::new(io::ErrorKind::TimedOut, words).into());
+    };
+    if status.success() {
+        return Ok(Ok(String::from_utf8_lossy(&ended.stdout).into_owned()));
+    }
+    let words = String::from_utf8_lossy(&ended.stderr);
+    let words = one_line(words.trim());
+    Ok(Err(format!("{program} ended with {status}: {words}")))
 }
 
 /// Whether the user's systemd listens in the user's folder `runtime`. One
