@@ -22,7 +22,7 @@ use std::time::{Duration, Instant};
 
 use weir_bounded::Halt;
 
-use super::RUNTIME;
+use super::{Children, RUNTIME};
 use crate::version::{self, one_line};
 
 /// How long each ask of the service manager may run.
@@ -94,6 +94,7 @@ pub(crate) struct Job<'a> {
     pub given: &'a BTreeMap<OsString, OsString>,
     pub folder: &'a Path,
     pub log: &'a Path,
+    pub children: Children,
 }
 
 /// The service manager's hold of one resident, for one wake at a time.
@@ -242,19 +243,7 @@ impl<'a> Manager<'a> {
     /// its name, so that no argument holds a value.
     fn systemd(&self, job: &Job) -> Result<u32, Unstarted> {
         let mut command = Command::new(self.programs.systemd_run);
-        command
-            .args(["--user", "--quiet", "--collect", "--service-type=exec"])
-            .arg(format!("--unit={}", self.label))
-            .arg(joined("--working-directory=", job.folder))
-            .arg(joined("--property=StandardOutput=append:", job.log))
-            .arg(joined("--property=StandardError=append:", job.log));
-        for name in job.given.keys() {
-            command.arg(joined("--setenv=", name));
-        }
-        command
-            .arg("--")
-            .arg(job.program)
-            .args(job.args.iter().map(|arg| literal(arg)));
+        command.args(unit(&self.label, job));
         // The manager answered this process a moment ago, so it refuses none
         // here: the resident did not start.
         self.ask(&mut command)?.map_err(failed)?;
@@ -364,6 +353,28 @@ fn number(printed: &str) -> Option<u32> {
     printed.trim().parse().ok()
 }
 
+/// The arguments with which `systemd-run` starts `job` as the service `label`.
+pub(crate) fn unit(label: &str, job: &Job) -> Vec<OsString> {
+    let mut args = ["--user", "--quiet", "--collect", "--service-type=exec"]
+        .map(OsString::from)
+        .to_vec();
+    args.push(format!("--unit={label}").into());
+    args.push(joined("--working-directory=", job.folder));
+    args.push(joined("--property=StandardOutput=append:", job.log));
+    args.push(joined("--property=StandardError=append:", job.log));
+    args.push(match job.children {
+        // systemd's own default, said, so that no default of the user's
+        // changes it.
+        Children::EndWithIt => "--property=KillMode=control-group".into(),
+        Children::OutliveIt => "--property=KillMode=process".into(),
+    });
+    args.extend(job.given.keys().map(|name| joined("--setenv=", name)));
+    args.push("--".into());
+    args.push(job.program.into());
+    args.extend(job.args.iter().map(|arg| literal(arg)));
+    args
+}
+
 /// The file of `job` for launchd, under the label `label`, or the words of
 /// what it cannot hold. It says nothing of when launchd starts the job, so
 /// launchd starts it only as it is asked.
@@ -382,6 +393,7 @@ pub(crate) fn plist(label: &str, job: &Job) -> Result<String, String> {
     let label = text(OsStr::new(label))?;
     let folder = text(job.folder.as_os_str())?;
     let log = text(job.log.as_os_str())?;
+    let outlive = job.children == Children::OutliveIt;
     // Interactive: launchd slows the processor and the disk of a job of any
     // other type, and each command waits on the resident.
     Ok(format!(
@@ -395,6 +407,7 @@ pub(crate) fn plist(label: &str, job: &Job) -> Result<String, String> {
 <key>WorkingDirectory</key>{folder}
 <key>StandardOutPath</key>{log}
 <key>StandardErrorPath</key>{log}
+<key>AbandonProcessGroup</key><{outlive}/>
 <key>ProcessType</key><string>Interactive</string>
 <key>LimitLoadToSessionType</key><array><string>Aqua</string><string>Background</string></array>
 </dict>

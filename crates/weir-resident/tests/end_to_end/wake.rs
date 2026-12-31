@@ -18,7 +18,7 @@ use std::process::{Child, Command, Stdio};
 use nix::sys::signal::{killpg, Signal};
 use nix::unistd::{getpgid, getsid, setsid, Pid};
 use weir_resident::kit;
-use weir_resident::wake::{wake, wake_with_no_manager, Held, Serves, Unwoken, Wake};
+use weir_resident::wake::{wake, wake_with_no_manager, Children, Held, Serves, Unwoken, Wake};
 
 use crate::support::{appears, ended, parent, runs, LOOK};
 
@@ -310,6 +310,7 @@ fn two_wakes_at_once_are_one_resident_and_an_ended_one_is_woken_again() {
             log: Path::new("log"),
             needs: &[],
             serves: Serves::Computer,
+            children: Children::EndWithIt,
         })
     };
     let (one, other) = std::thread::scope(|scope| {
@@ -402,6 +403,7 @@ fn a_waker() {
             "Sealed" => Serves::Run,
             _ => Serves::Computer,
         },
+        children: Children::EndWithIt,
     };
     let woken = match how.as_str() {
         "Alone" => wake_with_no_manager(&asked),
@@ -433,6 +435,7 @@ fn a_program_that_is_not_there_is_named() {
         log: Path::new("log"),
         needs: &[],
         serves: Serves::Computer,
+        children: Children::EndWithIt,
     })
     .unwrap_err();
     assert!(

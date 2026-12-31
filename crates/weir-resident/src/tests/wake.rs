@@ -8,8 +8,8 @@ use std::ffi::{OsStr, OsString};
 use std::os::unix::net::UnixListener;
 use std::path::Path;
 
-use crate::wake::manager::{label, literal, pid_of, plist, Job, Programs};
-use crate::wake::{given, no_key, temporary, woken, words, Held, Serves, Unwoken, Wake};
+use crate::wake::manager::{label, literal, pid_of, plist, unit, Job, Programs};
+use crate::wake::{given, no_key, temporary, woken, words, Children, Held, Serves, Unwoken, Wake};
 
 /// The environment of the pairs `pairs`.
 fn environment(pairs: &[(&str, &str)]) -> Vec<(OsString, OsString)> {
@@ -55,7 +55,13 @@ fn a_residents_temporary_folder_is_the_users_own() {
 /// What the two texts of a job's file hold: a program with arguments that its
 /// form must escape, and one variable.
 fn job_file(value: &str) -> Result<String, String> {
-    plist(
+    of_a_job(value, Children::EndWithIt, plist)
+}
+
+/// What `form` makes of a job with one variable of the value `value`, whose
+/// children end as `children` says.
+fn of_a_job<T>(value: &str, children: Children, form: impl Fn(&str, &Job) -> T) -> T {
+    form(
         "weir-resident.tool-host.1",
         &Job {
             program: Path::new("/bin/tool"),
@@ -63,6 +69,7 @@ fn job_file(value: &str) -> Result<String, String> {
             given: &BTreeMap::from_iter(environment(&[("TOOL_CONFIG", value)])),
             folder: Path::new("/home/someone"),
             log: Path::new("/state/log"),
+            children,
         },
     )
 }
@@ -84,6 +91,23 @@ fn a_job_starts_only_as_it_is_asked_and_holds_each_text_whole() {
     }
     let refused = job_file("a\u{1}b").unwrap_err();
     assert!(refused.contains("TOOL_CONFIG"), "{refused}");
+}
+
+#[test]
+fn a_tool_says_whether_its_residents_children_outlive_it() {
+    for (children, abandons, mode) in [
+        (Children::EndWithIt, "<false/>", "control-group"),
+        (Children::OutliveIt, "<true/>", "process"),
+    ] {
+        let file = of_a_job("/a", children, plist).unwrap();
+        let held = format!("<key>AbandonProcessGroup</key>{abandons}");
+        assert!(file.contains(&held), "{file}");
+        let args = of_a_job("/a", children, unit);
+        let held = OsString::from(format!("--property=KillMode={mode}"));
+        assert!(args.contains(&held), "{args:?}");
+        // No argument holds a variable's value.
+        assert!(args.contains(&"--setenv=TOOL_CONFIG".into()), "{args:?}");
+    }
 }
 
 #[test]
@@ -140,6 +164,7 @@ fn started_in<'a>(state: &'a Path, args: &'a [&'a OsStr]) -> Wake<'a> {
         log: Path::new("log"),
         needs: &[],
         serves: Serves::Computer,
+        children: Children::EndWithIt,
     }
 }
 

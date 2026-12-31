@@ -45,6 +45,14 @@ weir SHALL have the user's service manager start a resident of the whole compute
 - **WHEN** a command wakes a resident, and the user's service manager takes it
 - **THEN** the answer names the resident's job, and the resident's parent is not the command
 
+### Requirement: A tool says whether its resident's children outlive it
+
+A tool SHALL say with each wake whether the processes that its resident started outlive it. Where they do, weir SHALL have the service manager leave them as the resident ends, by `KillMode=process` on Linux and `AbandonProcessGroup` on a Mac. Else the service manager SHALL end them: on Linux each process of the job, and on a Mac those of the resident's own group.
+
+#### Scenario: A resident that starts terminals
+- **WHEN** a tool wakes a resident whose children outlive it, the resident starts a terminal, and the resident ends
+- **THEN** the terminal runs on
+
 ### Requirement: Two wakes at once are one resident
 
 The job's label SHALL be one for each resident's name and state folder. Where the job runs, a wake SHALL answer with its process and start none. Where it stands and has ended, a wake SHALL load it anew, with the program that the wake gives.

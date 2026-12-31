@@ -253,12 +253,13 @@
 //! wakes the resident with one call and then asks its socket again. A
 //! resident that serves the whole computer holds nothing of that command; a
 //! test, or a run with a sealed home, says [`wake::Serves::Run`], and its
-//! resident ends with it:
+//! resident ends with it. A tool whose resident starts what goes on past it,
+//! as terminals, says [`wake::Children::OutliveIt`]:
 //!
 //! ```no_run
 //! # fn main() -> std::io::Result<()> {
 //! use std::path::Path;
-//! use weir_resident::wake::{wake, Held, Serves, Unwoken, Wake};
+//! use weir_resident::wake::{wake, Children, Held, Serves, Unwoken, Wake};
 //!
 //! match wake(&Wake {
 //!     name: "tool host",
@@ -268,6 +269,7 @@
 //!     log: Path::new("host.log"),
 //!     needs: &["TOOL_CONFIG"],
 //!     serves: Serves::Computer,
+//!     children: Children::EndWithIt,
 //! }) {
 //!     // Its socket answers soon. With no service manager, as in a container,
 //!     // it can end with this command's run, and the next command wakes it.

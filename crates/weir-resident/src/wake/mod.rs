@@ -102,6 +102,19 @@ pub enum Serves {
     Run,
 }
 
+/// What becomes of the processes that a resident started, once the resident
+/// has ended and the service manager cleans up behind it. A process that ends
+/// by weir's own rules, as each of [`crate::children`], ends either way.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Children {
+    /// The service manager ends them: on Linux each one, whatever its group
+    /// and its session, and on a Mac those of the resident's own group.
+    EndWithIt,
+    /// The service manager leaves them, as a tool needs whose resident starts
+    /// terminals, or agents that go on past it.
+    OutliveIt,
+}
+
 /// A resident to wake, as its tool gives it.
 #[derive(Clone, Copy, Debug)]
 pub struct Wake<'a> {
@@ -125,6 +138,9 @@ pub struct Wake<'a> {
     pub needs: &'a [&'a str],
     /// What the resident serves.
     pub serves: Serves,
+    /// What becomes of the processes that a resident of the computer started,
+    /// once it has ended.
+    pub children: Children,
 }
 
 /// A resident that was woken. It runs on where this drops.
@@ -321,6 +337,7 @@ fn managed(
                 given,
                 folder: &folder,
                 log: file,
+                children: wake.children,
             };
             manager.start(&job).inspect_err(|why| {
                 let why = match why {
