@@ -12,9 +12,10 @@
 use std::collections::BTreeMap;
 use std::ffi::{OsStr, OsString};
 use std::fs::{File, OpenOptions, TryLockError};
-use std::io::Write as _;
+use std::io::{self, Write as _};
 use std::os::unix::ffi::OsStrExt as _;
 use std::os::unix::fs::OpenOptionsExt as _;
+use std::os::unix::net::UnixStream;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
@@ -51,6 +52,34 @@ pub(crate) struct Programs<'a> {
     pub systemctl: &'a str,
 }
 
+/// Why the service manager started no resident.
+#[derive(Debug)]
+pub(crate) enum Unstarted {
+    /// The user has none, as in a container.
+    Absent(String),
+    /// It is there and refuses this process, as it refuses each one in a
+    /// sandbox.
+    Refused(String),
+    /// A step failed, or did not end in time.
+    Failed(io::Error),
+}
+
+impl From<io::Error> for Unstarted {
+    fn from(error: io::Error) -> Unstarted {
+        Unstarted::Failed(error)
+    }
+}
+
+/// The user has no service manager.
+pub(crate) fn absent() -> Unstarted {
+    Unstarted::Absent("no service manager of the user runs".to_string())
+}
+
+/// A failed step, in these words.
+fn failed(words: impl Into<String>) -> Unstarted {
+    Unstarted::Failed(io::Error::other(words.into()))
+}
+
 /// The system's own programs.
 pub(crate) const SYSTEM: Programs = Programs {
     launchctl: "/bin/launchctl",
@@ -79,21 +108,18 @@ pub(crate) struct Manager<'a> {
 
 impl<'a> Manager<'a> {
     /// The hold of the resident that its tool names `name`, whose state
-    /// folder is `state`, once no other wake holds it, or the words of why
-    /// there is none. `given` is the environment of each ask.
+    /// folder is `state`, once no other wake holds it. `given` is the
+    /// environment of each ask.
     pub(crate) fn of(
         programs: Programs<'a>,
         name: &str,
         state: &Path,
         given: &'a BTreeMap<OsString, OsString>,
-    ) -> Result<Manager<'a>, String> {
+    ) -> Result<Manager<'a>, Unstarted> {
         if cfg!(target_os = "linux") {
-            let runtime = given.get(OsStr::new(RUNTIME)).map(Path::new);
-            if !runtime.is_some_and(|runtime| runtime.join("systemd/private").exists()) {
-                return Err("no service manager of the user runs".to_string());
-            }
+            listens(given.get(OsStr::new(RUNTIME)).map(Path::new))?;
         }
-        let state = state.canonicalize().map_err(|error| error.to_string())?;
+        let state = state.canonicalize()?;
         let turn = turn(&state)?;
         Ok(Manager {
             programs,
@@ -104,9 +130,8 @@ impl<'a> Manager<'a> {
         })
     }
 
-    /// The process id of the resident where its job runs, or the words of
-    /// why the service manager did not say.
-    pub(crate) fn running(&self) -> Result<Option<u32>, String> {
+    /// The process id of the resident where its job runs.
+    pub(crate) fn running(&self) -> Result<Option<u32>, Unstarted> {
         if cfg!(target_os = "macos") {
             for domain in domains() {
                 if let Some(Some(pid)) = self.stands(&domain)? {
@@ -115,17 +140,19 @@ impl<'a> Manager<'a> {
             }
             return Ok(None);
         }
-        let shown = self.ask(
-            Command::new(self.programs.systemctl)
-                .args(["--user", "show", "--property=MainPID", "--value"])
-                .arg(format!("{}.service", self.label)),
-        )??;
+        let shown = self
+            .ask(
+                Command::new(self.programs.systemctl)
+                    .args(["--user", "show", "--property=MainPID", "--value"])
+                    .arg(format!("{}.service", self.label)),
+            )?
+            .map_err(Unstarted::Refused)?;
         Ok(number(&shown).filter(|pid| *pid != 0))
     }
 
     /// Has the service manager start `job`, and gives the resident's process
-    /// id, or the words of why it runs none, with no job of it left.
-    pub(crate) fn start(&self, job: &Job) -> Result<u32, String> {
+    /// id.
+    pub(crate) fn start(&self, job: &Job) -> Result<u32, Unstarted> {
         if cfg!(target_os = "macos") {
             self.launchd(job)
         } else {
@@ -135,21 +162,23 @@ impl<'a> Manager<'a> {
 
     /// Whether the job stands in `domain`, with its process id where it
     /// runs.
-    fn stands(&self, domain: &str) -> Result<Option<Option<u32>>, String> {
+    fn stands(&self, domain: &str) -> Result<Option<Option<u32>>, Unstarted> {
         let printed = self.launchctl(&["print", &format!("{domain}/{}", self.label)])?;
         Ok(printed.ok().map(|printed| pid_of(&printed)))
     }
 
     /// Runs `launchctl` with `args`: what it printed, or its words where it
-    /// refused. Fails with the words of a run that did not end by itself.
-    fn launchctl(&self, args: &[&str]) -> Result<Result<String, String>, String> {
+    /// refused.
+    fn launchctl(&self, args: &[&str]) -> Result<Result<String, String>, Unstarted> {
         self.ask(Command::new(self.programs.launchctl).args(args))
     }
 
     /// [`Manager::start`] through launchd: in the session of the user's own
     /// screen, where the user's keychain opens as for them, else in the
-    /// user's, as over SSH.
-    fn launchd(&self, job: &Job) -> Result<u32, String> {
+    /// user's, as over SSH. launchd refuses to load a job for any process in
+    /// a sandbox, whatever else that sandbox allows. No job is left where
+    /// this fails.
+    fn launchd(&self, job: &Job) -> Result<u32, Unstarted> {
         for domain in domains() {
             // A resident of an earlier wake that has ended: its job may name
             // another version's program.
@@ -162,11 +191,10 @@ impl<'a> Manager<'a> {
         let mut file = tempfile::Builder::new()
             .prefix(".weir-")
             .suffix(".plist")
-            .tempfile_in(&self.state)
-            .map_err(|error| error.to_string())?;
-        file.write_all(plist(&self.label, job)?.as_bytes())
-            .map_err(|error| error.to_string())?;
-        let path = file.path().to_str().ok_or("the state folder is no text")?;
+            .tempfile_in(&self.state)?;
+        file.write_all(plist(&self.label, job).map_err(failed)?.as_bytes())?;
+        let path = file.path().to_str();
+        let path = path.ok_or_else(|| failed("the state folder is no text"))?;
         let mut refused = Vec::new();
         for domain in domains() {
             match self.launchctl(&["bootstrap", &domain, path]) {
@@ -187,15 +215,20 @@ impl<'a> Manager<'a> {
             return match started {
                 Ok(Ok(printed)) => number(&printed).ok_or_else(|| {
                     self.remove(&domain);
-                    format!("launchd gave no process id: {}", one_line(printed.trim()))
+                    let printed = one_line(printed.trim());
+                    failed(format!("launchd gave no process id: {printed}"))
                 }),
-                Ok(Err(why)) | Err(why) => {
+                Ok(Err(why)) => {
+                    self.remove(&domain);
+                    Err(failed(why))
+                }
+                Err(why) => {
                     self.remove(&domain);
                     Err(why)
                 }
             };
         }
-        Err(refused.join("; "))
+        Err(Unstarted::Refused(refused.join("; ")))
     }
 
     /// Removes the resident's job from `domain`, by its own label.
@@ -207,7 +240,7 @@ impl<'a> Manager<'a> {
     /// [`Manager::start`] through the user's systemd, in a service of its
     /// own, which goes once the resident has ended. Each variable goes by
     /// its name, so that no argument holds a value.
-    fn systemd(&self, job: &Job) -> Result<u32, String> {
+    fn systemd(&self, job: &Job) -> Result<u32, Unstarted> {
         let mut command = Command::new(self.programs.systemd_run);
         command
             .args(["--user", "--quiet", "--collect", "--service-type=exec"])
@@ -222,21 +255,26 @@ impl<'a> Manager<'a> {
             .arg("--")
             .arg(job.program)
             .args(job.args.iter().map(|arg| literal(arg)));
-        self.ask(&mut command)??;
+        // The manager answered this process a moment ago, so it refuses none
+        // here: the resident did not start.
+        self.ask(&mut command)?.map_err(failed)?;
         self.running()?
-            .ok_or_else(|| "the resident ended as it started".to_string())
+            .ok_or_else(|| failed("the resident ended as it started"))
     }
 
     /// Runs `command` to its end, at most [`ASK`]: what it printed, or its
-    /// words where it refused. Fails with the words of a command that did not
-    /// start or was still running.
-    fn ask(&self, command: &mut Command) -> Result<Result<String, String>, String> {
+    /// words where it refused. Fails where the command did not start or was
+    /// still running.
+    fn ask(&self, command: &mut Command) -> Result<Result<String, String>, Unstarted> {
         let program = command.get_program().to_string_lossy().into_owned();
         command.env_clear().envs(self.given).stdin(Stdio::null());
-        let ended = weir_bounded::output_kept(command, ASK, KEPT, &Halt::default())
-            .map_err(|error| format!("{program} did not start: {error}"))?;
+        let ended =
+            weir_bounded::output_kept(command, ASK, KEPT, &Halt::default()).map_err(|error| {
+                io::Error::new(error.kind(), format!("{program} did not start: {error}"))
+            })?;
         let Some(status) = ended.status.filter(|_| ended.stopped.is_none()) else {
-            return Err(format!("{program} did not end within {}s", ASK.as_secs()));
+            let words = format!("{program} did not end within {}s", ASK.as_secs());
+            return Err(io::Error::new(io::ErrorKind::TimedOut, words).into());
         };
         if status.success() {
             return Ok(Ok(String::from_utf8_lossy(&ended.stdout).into_owned()));
@@ -244,6 +282,22 @@ impl<'a> Manager<'a> {
         let words = String::from_utf8_lossy(&ended.stderr);
         let words = one_line(words.trim());
         Ok(Err(format!("{program} ended with {status}: {words}")))
+    }
+}
+
+/// Whether the user's systemd listens in the user's folder `runtime`. One
+/// that this process may not reach is there and refuses it.
+fn listens(runtime: Option<&Path>) -> Result<(), Unstarted> {
+    let socket = runtime.ok_or_else(absent)?.join("systemd/private");
+    match UnixStream::connect(&socket) {
+        Ok(_) => Ok(()),
+        Err(error) => Err(match error.kind() {
+            io::ErrorKind::NotFound | io::ErrorKind::ConnectionRefused => absent(),
+            io::ErrorKind::PermissionDenied => {
+                Unstarted::Refused(format!("{}: {error}", socket.display()))
+            }
+            _ => Unstarted::Failed(error),
+        }),
     }
 }
 
@@ -256,25 +310,26 @@ fn domains() -> [String; 2] {
 
 /// The lock of the state folder `state`, held until it drops, once no other
 /// wake holds it.
-fn turn(state: &Path) -> Result<File, String> {
-    let folder =
-        version::folder(state).map_err(|(path, error)| format!("{}: {error}", path.display()))?;
+fn turn(state: &Path) -> Result<File, Unstarted> {
+    let folder = version::folder(state).map_err(|(path, error)| {
+        io::Error::new(error.kind(), format!("{}: {error}", path.display()))
+    })?;
     let file = OpenOptions::new()
         .write(true)
         .create(true)
         .truncate(false)
         .mode(0o600)
-        .open(folder.join(TURNS))
-        .map_err(|error| error.to_string())?;
+        .open(folder.join(TURNS))?;
     let until = Instant::now() + TURN;
     loop {
         match file.try_lock() {
             Ok(()) => return Ok(file),
             Err(TryLockError::WouldBlock) if Instant::now() < until => std::thread::sleep(LOOK),
             Err(TryLockError::WouldBlock) => {
-                return Err("another wake of the resident still runs".to_string())
+                let words = "another wake of the resident still runs";
+                return Err(io::Error::new(io::ErrorKind::TimedOut, words).into());
             }
-            Err(TryLockError::Error(error)) => return Err(error.to_string()),
+            Err(TryLockError::Error(error)) => return Err(error.into()),
         }
     }
 }

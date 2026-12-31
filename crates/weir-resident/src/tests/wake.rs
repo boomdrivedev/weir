@@ -1,13 +1,15 @@
 //! What a woken resident is given of its waker's environment, what its
-//! service manager is given of it, and its start where none takes it
+//! service manager is given of it, and what it does where there is none or it
+//! refuses
 //! (resident-wake).
 
 use std::collections::BTreeMap;
 use std::ffi::{OsStr, OsString};
+use std::os::unix::net::UnixListener;
 use std::path::Path;
 
 use crate::wake::manager::{label, literal, pid_of, plist, Job, Programs};
-use crate::wake::{given, no_key, woken, words, Held, Serves, Wake};
+use crate::wake::{given, no_key, woken, words, Held, Serves, Unwoken, Wake};
 
 /// The environment of the pairs `pairs`.
 fn environment(pairs: &[(&str, &str)]) -> Vec<(OsString, OsString)> {
@@ -116,40 +118,97 @@ fn a_key_that_the_tool_names_is_refused_and_not_said() {
     assert!(!refused.contains(&key), "{refused}");
 }
 
+/// The arguments with which a shell writes `started`.
+fn echo() -> [&'static OsStr; 2] {
+    ["-c", "echo started"].map(OsStr::new)
+}
+
+/// The wake of a resident that writes `started` where `args` say so, whose
+/// state folder is `state`.
+fn started_in<'a>(state: &'a Path, args: &'a [&'a OsStr]) -> Wake<'a> {
+    Wake {
+        name: "tool host",
+        program: Path::new("/bin/sh"),
+        args,
+        state,
+        log: Path::new("log"),
+        needs: &[],
+        serves: Serves::Computer,
+    }
+}
+
+/// This process's environment, where a service manager of Linux listens in
+/// the runtime folder `runtime`.
+fn listened(runtime: &Path) -> (UnixListener, Vec<(OsString, OsString)>) {
+    std::fs::create_dir(runtime.join("systemd")).unwrap();
+    let listener = UnixListener::bind(runtime.join("systemd/private")).unwrap();
+    let mut whole: Vec<_> = std::env::vars_os()
+        .filter(|(name, _)| name != "XDG_RUNTIME_DIR")
+        .collect();
+    whole.push(("XDG_RUNTIME_DIR".into(), runtime.into()));
+    (listener, whole)
+}
+
 #[test]
-fn a_resident_that_no_service_manager_takes_starts_and_says_so() {
+fn a_resident_of_a_user_with_no_service_manager_starts_and_says_so() {
     let state = tempfile::tempdir().unwrap();
-    let absent = Programs {
-        launchctl: "/absent/launchctl",
-        systemd_run: "/absent/systemd-run",
-        systemctl: "/absent/systemctl",
-    };
     let mut started = woken(
-        &Wake {
-            name: "tool host",
-            program: Path::new("/bin/sh"),
-            args: &[OsStr::new("-c"), OsStr::new("echo started")],
-            state: state.path(),
-            log: Path::new("log"),
-            needs: &[],
-            serves: Serves::Computer,
-        },
-        absent,
+        &started_in(state.path(), &echo()),
+        std::env::vars_os(),
+        None,
     )
     .unwrap();
     let Held::NoManager(why) = started.held() else {
         panic!("{}", started.held());
     };
-    assert!(
-        why.contains("/absent/") || why == "no service manager of the user runs",
-        "{why}"
-    );
+    assert_eq!(why, "no service manager of the user runs");
     while started.runs().unwrap() {
         std::thread::sleep(std::time::Duration::from_millis(10));
     }
     let log = std::fs::read_to_string(state.path().join("log")).unwrap();
     assert_eq!(log.matches("woken by").count(), 1, "{log}");
     assert!(log.ends_with("\nstarted\n"), "{log}");
+}
+
+#[test]
+fn a_service_manager_that_refuses_has_no_resident_start() {
+    let state = tempfile::tempdir().unwrap();
+    let runtime = tempfile::tempdir().unwrap();
+    let (_listener, whole) = listened(runtime.path());
+    // `false` stands in for a manager's program that refuses each ask.
+    let refuses = Programs {
+        launchctl: "false",
+        systemd_run: "false",
+        systemctl: "false",
+    };
+    let refused = woken(&started_in(state.path(), &echo()), whole, Some(refuses)).unwrap_err();
+    let Unwoken::Refused(why) = &refused else {
+        panic!("{refused}");
+    };
+    assert!(why.contains("false ended with"), "{why}");
+    let log = std::fs::read_to_string(state.path().join("log")).unwrap();
+    assert!(!log.contains("\nstarted\n"), "{log}");
+    // A line that says who wakes it is followed by why it did not start.
+    let woken = log.matches("woken by").count();
+    let not = log.matches("started no resident: ").count();
+    assert_eq!(woken, not, "{log}");
+}
+
+#[test]
+fn a_service_manager_that_cannot_be_asked_is_a_failure_and_no_resident_starts() {
+    let state = tempfile::tempdir().unwrap();
+    let runtime = tempfile::tempdir().unwrap();
+    let (_listener, whole) = listened(runtime.path());
+    let absent = Programs {
+        launchctl: "/absent/launchctl",
+        systemd_run: "/absent/systemd-run",
+        systemctl: "/absent/systemctl",
+    };
+    let failed = woken(&started_in(state.path(), &echo()), whole, Some(absent)).unwrap_err();
+    assert!(matches!(failed, Unwoken::Failed(_)), "{failed}");
+    assert!(failed.to_string().contains("/absent/"), "{failed}");
+    let log = std::fs::read_to_string(state.path().join("log")).unwrap();
+    assert!(!log.contains("started"), "{log}");
 }
 
 #[test]

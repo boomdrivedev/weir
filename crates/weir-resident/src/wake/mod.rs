@@ -10,11 +10,16 @@
 //! along, and the resident neither ends with that run nor lives on with its
 //! keys.
 //!
-//! Where no service manager takes it, as in a container or in a sandbox that
-//! refuses, the resident starts as a child of the command, in a session of
-//! its own, and the answer says so ([`Held::NoManager`]): there what ends all
-//! that a run started can end the resident, and the next command wakes it
-//! again.
+//! Where the user has no service manager, as in a container, the resident
+//! starts as a child of the command, in a session of its own, and the answer
+//! says so ([`Held::NoManager`]): there what ends all that a run started can
+//! end the resident, and the next command wakes it again.
+//!
+//! Where the service manager is there and refuses, as it refuses each command
+//! in a sandbox, no resident starts ([`Unwoken::Refused`]): one born there
+//! would hold the sandbox for good, and serve every other command on the
+//! computer with that sandbox's rights. The tool then does what it does where
+//! no resident answers.
 //!
 //! A resident that serves a run's own sealed home or scratch belongs to
 //! that run, and its caller says so ([`Serves::Run`]): it keeps the run's
@@ -47,7 +52,7 @@ use crate::tasks::Clock;
 
 pub(crate) mod manager;
 
-use manager::{Job, Manager, Programs};
+use manager::{Job, Manager, Programs, Unstarted};
 
 /// The variables that any resident needs, each given where the waker has it:
 /// the home, the user, the path, the language, the temporary folder and the
@@ -144,10 +149,42 @@ pub enum Held {
     /// The user's service manager, as the job of this label: launchd's on a
     /// Mac, and a service of systemd's on Linux.
     Service(String),
-    /// The command that woke it, in a session of its own, since no service
-    /// manager did, for the reason given: what ends all that the command
+    /// The command that woke it, in a session of its own, since the user has
+    /// no service manager, as the words say: what ends all that the command
     /// started ends the resident.
     NoManager(String),
+}
+
+/// Why a wake started no resident.
+#[derive(Debug)]
+pub enum Unwoken {
+    /// The user's service manager is there and refuses this command, in its
+    /// own words, as launchd refuses each command in a sandbox. A tool does
+    /// here what it does where no resident answers, or says that the resident
+    /// is to be started outside of the check or the sandbox.
+    Refused(String),
+    /// A step of the wake failed, as the error says.
+    Failed(io::Error),
+}
+
+impl fmt::Display for Unwoken {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Unwoken::Refused(why) => write!(
+                f,
+                "the service manager refuses to start the resident for this command: {why}"
+            ),
+            Unwoken::Failed(error) => error.fmt(f),
+        }
+    }
+}
+
+impl std::error::Error for Unwoken {}
+
+impl From<io::Error> for Unwoken {
+    fn from(error: io::Error) -> Unwoken {
+        Unwoken::Failed(error)
+    }
 }
 
 impl fmt::Display for Held {
@@ -195,25 +232,40 @@ impl Woken {
 /// the manager's job, it is the answer, and none starts. The resident starts in the home folder, or
 /// in its state folder where there is no home folder.
 ///
-/// Fails, naming the path, where the program is not a file by its whole path,
+/// Is [`Unwoken::Refused`] where the user's service manager is there and
+/// refuses. Fails, naming the path, where the program is not a file by its whole path,
 /// where the log does not open, or where the program does not start; and
 /// naming the variable, where one that the tool names for a resident of the
-/// computer holds a key or a token.
-pub fn wake(wake: &Wake) -> io::Result<Woken> {
-    woken(wake, manager::SYSTEM)
+/// computer holds a key or a token. Where it does not succeed, it leaves no
+/// resident that it started.
+pub fn wake(wake: &Wake) -> Result<Woken, Unwoken> {
+    woken(wake, std::env::vars_os(), Some(manager::SYSTEM))
 }
 
-/// [`wake`], by the service manager's programs `programs`.
-pub(crate) fn woken(wake: &Wake, programs: Programs) -> io::Result<Woken> {
+/// [`wake`] as on a computer whose user has no service manager, for a test
+/// of a tool, whose own service manager may refuse the test.
+#[cfg(feature = "kit")]
+pub fn wake_with_no_manager(wake: &Wake) -> Result<Woken, Unwoken> {
+    woken(wake, std::env::vars_os(), None)
+}
+
+/// [`wake`] from the environment `whole`, by the service manager's programs
+/// `programs`, or with no service manager.
+pub(crate) fn woken(
+    wake: &Wake,
+    whole: impl IntoIterator<Item = (OsString, OsString)>,
+    programs: Option<Programs>,
+) -> Result<Woken, Unwoken> {
     if !wake.program.is_absolute() || !wake.program.is_file() {
         return Err(unwoken(
             wake.program,
             io::Error::new(io::ErrorKind::NotFound, "it is no file by its whole path"),
-        ));
+        )
+        .into());
     }
     let given = match wake.serves {
-        Serves::Computer => given(std::env::vars_os(), wake.needs),
-        Serves::Run => std::env::vars_os().collect(),
+        Serves::Computer => given(whole, wake.needs),
+        Serves::Run => whole.into_iter().collect(),
     };
     if wake.serves == Serves::Computer {
         no_key(&given, wake.needs)?;
@@ -225,9 +277,14 @@ pub(crate) fn woken(wake: &Wake, programs: Programs) -> io::Result<Woken> {
             told(&log, &file, wake, &given)?;
             Held::Run
         }
-        Serves::Computer => match managed(wake, &given, &log, &file, programs)? {
+        Serves::Computer => match managed(wake, &given, &log, &file, programs) {
             Ok(woken) => return Ok(woken),
-            Err(why) => Held::NoManager(why),
+            Err(Unstarted::Refused(why)) => return Err(Unwoken::Refused(why)),
+            Err(Unstarted::Failed(error)) => return Err(error.into()),
+            Err(Unstarted::Absent(why)) => {
+                told(&log, &file, wake, &given)?;
+                Held::NoManager(why)
+            }
         },
     };
     let child = started(wake, &given, &log).map_err(|error| unwoken(wake.program, error))?;
@@ -235,21 +292,25 @@ pub(crate) fn woken(wake: &Wake, programs: Programs) -> io::Result<Woken> {
     Ok(Woken { process, held })
 }
 
-/// Has the service manager start the resident `wake`, or gives the words of
-/// why it did not. The line of the wake is in the log `log`, whose file is
-/// `file`, where the resident did not run already.
+/// Has the service manager start the resident `wake`, where it does not run
+/// already. The log `log`, whose file is `file`, then says who wakes it, and
+/// why it did not start where it did not.
 fn managed(
     wake: &Wake,
     given: &BTreeMap<OsString, OsString>,
     log: &File,
     file: &Path,
-    programs: Programs,
-) -> io::Result<Result<Woken, String>> {
-    let manager = Manager::of(programs, wake.name, wake.state, given)
-        .and_then(|manager| Ok((manager.running()?, manager)));
-    let started = match manager {
-        Ok((Some(pid), manager)) => Ok((pid, manager)),
-        Ok((None, manager)) => {
+    programs: Option<Programs>,
+) -> Result<Woken, Unstarted> {
+    let manager = Manager::of(
+        programs.ok_or_else(manager::absent)?,
+        wake.name,
+        wake.state,
+        given,
+    )?;
+    let pid = match manager.running()? {
+        Some(pid) => pid,
+        None => {
             told(log, file, wake, given)?;
             let folder = std::path::absolute(folder(wake, given))?;
             let job = Job {
@@ -259,30 +320,38 @@ fn managed(
                 folder: &folder,
                 log: file,
             };
-            manager.start(&job).map(|pid| (pid, manager))
-        }
-        Err(why) => {
-            told(log, file, wake, given)?;
-            Err(why)
+            manager.start(&job).inspect_err(|why| {
+                let why = match why {
+                    Unstarted::Absent(why) | Unstarted::Refused(why) => why.clone(),
+                    Unstarted::Failed(error) => error.to_string(),
+                };
+                // The wake's answer says it too.
+                let _ = noted(log, file, wake, &format!("started no resident: {why}"));
+            })?
         }
     };
-    Ok(started.map(|(pid, manager)| Woken {
+    Ok(Woken {
         process: Process::Managed(pid),
         held: Held::Service(manager.label.clone()),
-    }))
+    })
 }
 
 /// Writes to the log `log`, whose file is `file`, who wakes the resident
 /// `wake` and which variables of `given` it is given.
 fn told(
-    mut log: &File,
+    log: &File,
     file: &Path,
     wake: &Wake,
     given: &BTreeMap<OsString, OsString>,
 ) -> io::Result<()> {
     let by = program().unwrap_or_else(|| "a program with no name".to_string());
-    write_line(&mut log, Clock::system(), wake.name, &words(&by, given))
-        .map_err(|error| unlogged(file, error))
+    noted(log, file, wake, &words(&by, given))
+}
+
+/// Writes the line `words` of the resident `wake` to the log `log`, whose
+/// file is `file`.
+fn noted(mut log: &File, file: &Path, wake: &Wake, words: &str) -> io::Result<()> {
+    write_line(&mut log, Clock::system(), wake.name, words).map_err(|error| unlogged(file, error))
 }
 
 /// Refuses a variable of `given` that `needs` names and whose value is a key

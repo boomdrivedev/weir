@@ -4,6 +4,10 @@
 //! stands in for a tool's resident. The script ends by itself once the
 //! test's scratch folder goes, so no end of a test leaves it. Its job's label
 //! holds the scratch folder's own number, and a test removes that job alone.
+//!
+//! The merge queue runs the tests in a sandbox, where launchd refuses each
+//! job. So what a resident holds is tested with no service manager, and a test
+//! that asks the real one holds it to either answer.
 
 use std::fs::File;
 use std::os::fd::AsRawFd as _;
@@ -14,15 +18,26 @@ use std::process::{Child, Command, Stdio};
 use nix::sys::signal::{killpg, Signal};
 use nix::unistd::{getpgid, getsid, setsid, Pid};
 use weir_resident::kit;
-use weir_resident::wake::{wake, Held, Serves, Wake};
+use weir_resident::wake::{wake, wake_with_no_manager, Held, Serves, Unwoken, Wake};
 
 use crate::support::{appears, ended, parent, runs, LOOK};
 
 /// The variable that names the scratch folder of the waker.
 const WAKES: &str = "WEIR_RESIDENT_TEST_WAKES";
 
-/// The variable under which the waker wakes a resident of its run.
-const SEALED: &str = "WEIR_RESIDENT_TEST_SEALED";
+/// The variable that names which [`How`] the waker takes.
+const HOW: &str = "WEIR_RESIDENT_TEST_HOW";
+
+/// How the waker wakes its resident.
+#[derive(Clone, Copy, Debug)]
+enum How {
+    /// As a resident of its run.
+    Sealed,
+    /// As a resident of the computer, with no service manager.
+    Alone,
+    /// As a resident of the computer, by the real service manager.
+    Managed,
+}
 
 /// The test that the test binary runs as the waker.
 const WAKER: &str = "wake::a_waker";
@@ -70,8 +85,8 @@ struct Scene {
 impl Scene {
     /// Runs the waker as the leader of a session of its own, with the run's
     /// variables and an inherited file, until its resident says what it
-    /// holds. The resident serves `serves`.
-    fn new(serves: Serves) -> Scene {
+    /// holds, or until the service manager refuses it.
+    fn new(how: How) -> Scene {
         let folder = tempfile::tempdir().unwrap();
         let at = folder.path();
         std::fs::create_dir(at.join("home")).unwrap();
@@ -82,15 +97,13 @@ impl Scene {
         waker
             .args(["--exact", WAKER, "--ignored", "--test-threads=1", "-q"])
             .env(WAKES, at)
+            .env(HOW, format!("{how:?}"))
             .env("HOME", at.join("home"))
             .envs(OF_THE_RUN)
             .env(NEEDED.0, NEEDED.1)
             .stdin(Stdio::null())
             .stdout(Stdio::null())
             .stderr(Stdio::null());
-        if serves == Serves::Run {
-            waker.env(SEALED, "yes");
-        }
         // SAFETY: the hook calls only setsid and dup2, each safe between a
         // fork and an exec. The file lives until the waker has started.
         unsafe {
@@ -108,7 +121,10 @@ impl Scene {
             resident: 0,
             folder,
         };
-        assert!(appears(&scene.file("woken")), "the waker woke no resident");
+        assert!(appears(&scene.file("answered")), "the wake gave no answer");
+        if scene.file("refused").exists() {
+            return scene;
+        }
         scene.resident = scene.read("woken").parse().unwrap();
         assert!(appears(&scene.file("held")), "the resident does not run");
         scene
@@ -208,7 +224,25 @@ fn home(folder: &Path) -> PathBuf {
 
 #[test]
 fn a_resident_of_the_computer_holds_nothing_of_its_waker_and_outlives_it() {
-    let mut scene = Scene::new(Serves::Computer);
+    holds_nothing_and_outlives(Scene::new(How::Alone));
+}
+
+#[test]
+fn the_service_manager_starts_a_resident_of_the_computer_or_none_starts() {
+    let scene = Scene::new(How::Managed);
+    if !scene.file("refused").exists() {
+        return holds_nothing_and_outlives(scene);
+    }
+    let why = scene.read("refused");
+    assert!(why.starts_with("the service manager refuses"), "{why}");
+    let log = scene.read("state/log");
+    assert!(!log.contains("the resident's own line"), "{log}");
+    assert!(!scene.file("held").exists(), "a resident started");
+}
+
+/// Holds the resident of `scene` to nothing of its waker's, and to its run
+/// past the end of the waker's group and session.
+fn holds_nothing_and_outlives(mut scene: Scene) {
     let held = scene.read("held");
     assert_eq!(
         held,
@@ -277,13 +311,17 @@ fn two_wakes_at_once_are_one_resident_and_an_ended_one_is_woken_again() {
             needs: &[],
             serves: Serves::Computer,
         })
-        .unwrap()
     };
-    let (mut one, mut other) = std::thread::scope(|scope| {
+    let (one, other) = std::thread::scope(|scope| {
         let one = scope.spawn(wakes);
         let other = scope.spawn(wakes);
         (one.join().unwrap(), other.join().unwrap())
     });
+    if let (Err(Unwoken::Refused(_)), Err(Unwoken::Refused(_))) = (&one, &other) {
+        assert!(!at.join("started").exists(), "a resident started");
+        return;
+    }
+    let (mut one, mut other) = (one.unwrap(), other.unwrap());
     jobs.0.push(one.held().to_string());
     jobs.0.push(other.held().to_string());
     let managed = [&one, &other].map(|woken| matches!(woken.held(), Held::Service(_)));
@@ -309,7 +347,7 @@ fn two_wakes_at_once_are_one_resident_and_an_ended_one_is_woken_again() {
     let started = || std::fs::read_to_string(at.join("started")).unwrap();
     assert_eq!(started(), format!("{}\n", one.pid()));
     std::fs::remove_file(at.join("stop")).unwrap();
-    let mut again = wakes();
+    let mut again = wakes().unwrap();
     jobs.0.push(again.held().to_string());
     assert_ne!(again.pid(), one.pid());
     assert_eq!(again.held(), one.held());
@@ -325,7 +363,7 @@ fn two_wakes_at_once_are_one_resident_and_an_ended_one_is_woken_again() {
 
 #[test]
 fn a_resident_of_a_run_keeps_all_of_the_run() {
-    let scene = Scene::new(Serves::Run);
+    let scene = Scene::new(How::Sealed);
     assert_eq!(
         scene.read("held"),
         format!(
@@ -352,22 +390,34 @@ fn a_waker() {
         return;
     };
     let script = folder.join("resident.sh");
-    let woken = wake(&Wake {
+    let how = std::env::var(HOW).unwrap();
+    let asked = Wake {
         name: "tool host",
         program: Path::new("/bin/sh"),
         args: &[script.as_os_str(), folder.as_os_str()],
         state: &folder.join("state"),
         log: Path::new("log"),
         needs: &[NEEDED.0],
-        serves: match std::env::var_os(SEALED) {
-            Some(_) => Serves::Run,
-            None => Serves::Computer,
+        serves: match how.as_str() {
+            "Sealed" => Serves::Run,
+            _ => Serves::Computer,
         },
-    })
-    .unwrap();
-    std::fs::write(folder.join("by"), woken.held().to_string()).unwrap();
-    std::fs::write(folder.join("woken.part"), woken.pid().to_string()).unwrap();
-    std::fs::rename(folder.join("woken.part"), folder.join("woken")).unwrap();
+    };
+    let woken = match how.as_str() {
+        "Alone" => wake_with_no_manager(&asked),
+        _ => wake(&asked),
+    };
+    match &woken {
+        Ok(woken) => {
+            std::fs::write(folder.join("by"), woken.held().to_string()).unwrap();
+            std::fs::write(folder.join("woken"), woken.pid().to_string()).unwrap();
+        }
+        Err(why @ Unwoken::Refused(_)) => {
+            std::fs::write(folder.join("refused"), why.to_string()).unwrap();
+        }
+        Err(Unwoken::Failed(error)) => panic!("{error}"),
+    }
+    std::fs::write(folder.join("answered"), "").unwrap();
     std::thread::sleep(kit::LIMIT);
 }
 
