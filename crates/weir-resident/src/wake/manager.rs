@@ -476,8 +476,7 @@ fn program_of(_pid: u32) -> Option<String> {
 /// process.
 pub(crate) fn listens(runtime: Option<&Path>) -> Result<(), Unstarted> {
     let socket = runtime.ok_or_else(absent)?.join("systemd/private");
-    let refused =
-        |error: io::Error| Unstarted::Refused(format!("{}: {error}", socket.display()));
+    let refused = |error: io::Error| Unstarted::Refused(format!("{}: {error}", socket.display()));
     match UnixStream::connect(&socket) {
         Ok(_) => Ok(()),
         Err(error) => Err(match error.kind() {
