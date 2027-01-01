@@ -10,10 +10,8 @@ use std::path::{Path, PathBuf};
 
 use weir_bounded::{Halt, Stopped};
 
-use super::id_key::{random_id_key, rfc_8032_id_key, FIRST_ID, OWN_HOST_TOML};
+use super::id_key::{rfc_8032_id_key, FIRST_ID, OWN_HOST_TOML};
 use super::key::{rfc_8032_key, RFC_8032_SECRET};
-#[cfg(target_os = "macos")]
-use super::runs::read;
 use super::runs::{awaited, TestRuns};
 use super::secret::{encodings, given, kept, largest, proven, sign_in, FOLDER, NO_CREDENTIAL};
 use crate::{
@@ -266,6 +264,7 @@ fn a_secrets_read_past_its_limit() {
     assert_eq!(asked.len(), 1, "{asked:?}");
     assert_eq!((asked[0].what, asked[0].limit), (run, KEY_READ_FOR));
     assert_eq!(asked[0].input, None);
+    assert_eq!(asked[0].program, Path::new("/usr/bin/security"));
 }
 
 #[test]
@@ -312,185 +311,336 @@ fn a_secrets_keep_and_read_halted() {
     );
 }
 
-/// A keychain made for a test in a scratch folder, with a random password
-/// given through `security -i`, and deleted when it drops. It never
-/// touches the login keychain.
-#[cfg(target_os = "macos")]
-struct TestKeychain {
-    _scratch: tempfile::TempDir,
-    path: std::path::PathBuf,
+/// What a store of this keychain keeps and gives back. Each case runs twice:
+/// here on [`stand_in`]'s script, and on a real keychain in [`real`], so the
+/// script is held to what `security` does (a-fake-is-proved-by-its-seams-suite-alone).
+#[cfg(unix)]
+mod cases {
+    use std::path::Path;
+
+    use super::super::id_key::{random_id_key, FIRST_ID, OWN_HOST_TOML};
+    use super::super::runs::{read, TestRuns};
+    use super::super::secret::{
+        given, kept, largest, proven, random, sign_in, FOLDER, NO_CREDENTIAL,
+    };
+    use crate::{HostKey, IdKeyName, IdKeyStore, KeyName, KeyStore, Keychain, Secret, SecretName};
+
+    pub(super) fn a_key_kept_and_read_back(keychain: &Keychain) {
+        let store = keychain.keys(TestRuns::real());
+        let name = KeyName::of(Path::new("/Users/example/.config/attach/host.toml")).unwrap();
+        let key = HostKey::make().unwrap();
+        store.keep(&name, &key).unwrap();
+        assert_eq!(read(&store, &name).unwrap(), Some(key));
+        let another = HostKey::make().unwrap();
+        store.keep(&name, &another).unwrap();
+        assert_eq!(read(&store, &name).unwrap(), Some(another));
+    }
+
+    pub(super) fn no_key_kept_under_a_name(keychain: &Keychain) {
+        let store = keychain.keys(TestRuns::real());
+        let name = KeyName::of(Path::new("/Users/example/elsewhere/host.toml")).unwrap();
+        assert_eq!(read(&store, &name).unwrap(), None);
+    }
+
+    pub(super) fn a_secret_kept_and_read_back(keychain: &Keychain) {
+        let store = keychain.secrets(TestRuns::real());
+        let name = sign_in(Path::new(FOLDER));
+        let secret = random(64);
+        kept(&store, &name, &secret).unwrap();
+        assert_eq!(given(&store, &name).unwrap(), Some(secret));
+        let another = random(64);
+        kept(&store, &name, &another).unwrap();
+        assert_eq!(given(&store, &name).unwrap(), Some(another));
+    }
+
+    pub(super) fn no_secret_kept_under_a_name(keychain: &Keychain) {
+        let store = keychain.secrets(TestRuns::real());
+        let name = sign_in(Path::new("/Users/example/elsewhere"));
+        assert_eq!(given(&store, &name).unwrap(), None);
+    }
+
+    pub(super) fn the_largest_secret(keychain: &Keychain) {
+        let store = keychain.secrets(TestRuns::real());
+        let name = sign_in(Path::new(FOLDER));
+        proven(&store, &name, &largest()).unwrap();
+        assert_eq!(given(&store, &name).unwrap(), Some(largest()));
+    }
+
+    pub(super) fn another_tool_another_name_and_another_folder(keychain: &Keychain) {
+        let store = keychain.secrets(TestRuns::real());
+        let secret = Secret::new(NO_CREDENTIAL.to_vec()).unwrap();
+        kept(&store, &sign_in(Path::new(FOLDER)), &secret).unwrap();
+        let others = [
+            (FOLDER, "other", "sign-in"),
+            (FOLDER, "example", "sign-out"),
+            ("/Users/example/.config/other", "example", "sign-in"),
+        ];
+        for (folder, tool, name) in others {
+            let name = SecretName::of(Path::new(folder), tool, name).unwrap();
+            assert_eq!((tool, given(&store, &name).unwrap()), (tool, None));
+        }
+        assert_eq!(
+            given(&store, &sign_in(Path::new(FOLDER))).unwrap(),
+            Some(secret)
+        );
+    }
+
+    pub(super) fn a_secret_and_a_hosts_key_in_one_folder(keychain: &Keychain) {
+        let store = keychain.secrets(TestRuns::real());
+        let keys = keychain.keys(TestRuns::real());
+        let key_name = KeyName::of(&Path::new(FOLDER).join("host.toml")).unwrap();
+        let key = HostKey::make().unwrap();
+        let secret = Secret::new(NO_CREDENTIAL.to_vec()).unwrap();
+        keys.keep(&key_name, &key).unwrap();
+        kept(&store, &sign_in(Path::new(FOLDER)), &secret).unwrap();
+        assert_eq!(read(&keys, &key_name).unwrap(), Some(key));
+        assert_eq!(
+            given(&store, &sign_in(Path::new(FOLDER))).unwrap(),
+            Some(secret)
+        );
+    }
+
+    pub(super) fn id_key_an_id_key_kept_read_back_and_deleted(keychain: &Keychain) {
+        let key = random_id_key();
+        let name = IdKeyName::of(Path::new(OWN_HOST_TOML), &key.id()).unwrap();
+        keychain.keep_id_key(&name, &key).unwrap();
+        assert_eq!(keychain.read_id_key(&name).unwrap(), Some(key));
+        assert!(keychain.delete_id_key(&name).unwrap(), "no key was deleted");
+        assert_eq!(keychain.read_id_key(&name).unwrap(), None);
+    }
+
+    pub(super) fn id_key_a_delete_of_no_key(keychain: &Keychain) {
+        let name = IdKeyName::of(Path::new(OWN_HOST_TOML), FIRST_ID).unwrap();
+        assert!(!keychain.delete_id_key(&name).unwrap(), "a key was deleted");
+        assert_eq!(keychain.read_id_key(&name).unwrap(), None);
+    }
 }
 
-#[cfg(target_os = "macos")]
-impl TestKeychain {
-    fn make() -> TestKeychain {
-        use std::io::Write;
-        use std::process::{Command, Stdio};
+/// A keychain that a script keeps in place of `security`, so its cases run
+/// on any host and reach no key store.
+#[cfg(unix)]
+mod stand_in {
+    use std::os::unix::fs::PermissionsExt;
+
+    use crate::Keychain;
+
+    /// The script. It takes only the command lines that weir forms, ends with
+    /// 64 on any other, and keeps each item in a file of its own beside the
+    /// keychain's, named by its service and its account. As `security` does,
+    /// it reads one line of 4096 bytes or fewer with `-i`, gives a password
+    /// with the end of a line, and ends with 44 where it holds no item.
+    const SCRIPT: &str = r#"#!/bin/sh
+LC_ALL=C
+export LC_ALL
+refuses() { echo "$1" >&2; exit 64; }
+at() {
+  [ -f "$3" ] || refuses "no keychain"
+  item="$3.$1.$2"
+}
+case "$1" in
+-i)
+  [ "$#" = 1 ] || refuses "more than -i"
+  IFS= read -r line || refuses "no whole line"
+  [ "${#line}" -lt 4096 ] || refuses "a line that is cut"
+  if IFS= read -r more || [ -n "$more" ]; then refuses "a second line"; fi
+  eval "set -- $line"
+  [ "$#" = 9 ] && [ "$1 $2 $3 $5 $7" = "add-generic-password -U -s -a -w" ] || refuses "no add"
+  at "$4" "$6" "$9"
+  printf '%s\n' "$8" > "$item"
+  ;;
+find-generic-password)
+  [ "$#" = 7 ] && [ "$2 $4 $6" = "-s -a -w" ] || refuses "no find"
+  at "$3" "$5" "$7"
+  [ -f "$item" ] || exit 44
+  cat "$item"
+  ;;
+delete-generic-password)
+  [ "$#" = 6 ] && [ "$2 $4" = "-s -a" ] || refuses "no delete"
+  at "$3" "$5" "$6"
+  [ -f "$item" ] || exit 44
+  rm "$item"
+  ;;
+*) refuses "no such command" ;;
+esac
+"#;
+
+    /// Runs `case` on a keychain of its own that the script keeps.
+    fn holds(case: fn(&Keychain)) {
         let scratch = tempfile::tempdir().unwrap();
+        let program = scratch.path().join("security");
+        std::fs::write(&program, SCRIPT).unwrap();
+        std::fs::set_permissions(&program, std::fs::Permissions::from_mode(0o755)).unwrap();
         let path = scratch.path().join("test.keychain-db");
-        let mut bytes = [0u8; 24];
-        getrandom::fill(&mut bytes).unwrap();
-        let password: String = bytes.iter().map(|b| format!("{b:02x}")).collect();
-        let mut child = Command::new("/usr/bin/security")
-            .arg("-i")
-            .stdin(Stdio::piped())
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .spawn()
-            .unwrap();
-        let command = format!("create-keychain -p {password} \"{}\"\n", path.display());
-        child
-            .stdin
-            .take()
-            .unwrap()
-            .write_all(command.as_bytes())
-            .unwrap();
-        let status = child.wait().unwrap();
-        assert!(
-            status.success(),
-            "security create-keychain ended with {status}"
-        );
-        assert!(path.is_file(), "no keychain at {}", path.display());
-        TestKeychain {
-            _scratch: scratch,
-            path,
+        std::fs::write(&path, b"").unwrap();
+        case(&Keychain::at(&path).run_by(program));
+    }
+
+    #[test]
+    fn a_key_kept_and_read_back() {
+        holds(super::cases::a_key_kept_and_read_back);
+    }
+
+    #[test]
+    fn no_key_kept_under_a_name() {
+        holds(super::cases::no_key_kept_under_a_name);
+    }
+
+    #[test]
+    fn a_secret_kept_and_read_back() {
+        holds(super::cases::a_secret_kept_and_read_back);
+    }
+
+    #[test]
+    fn no_secret_kept_under_a_name() {
+        holds(super::cases::no_secret_kept_under_a_name);
+    }
+
+    #[test]
+    fn the_largest_secret() {
+        holds(super::cases::the_largest_secret);
+    }
+
+    #[test]
+    fn another_tool_another_name_and_another_folder() {
+        holds(super::cases::another_tool_another_name_and_another_folder);
+    }
+
+    #[test]
+    fn a_secret_and_a_hosts_key_in_one_folder() {
+        holds(super::cases::a_secret_and_a_hosts_key_in_one_folder);
+    }
+
+    #[test]
+    fn id_key_an_id_key_kept_read_back_and_deleted() {
+        holds(super::cases::id_key_an_id_key_kept_read_back_and_deleted);
+    }
+
+    #[test]
+    fn id_key_a_delete_of_no_key() {
+        holds(super::cases::id_key_a_delete_of_no_key);
+    }
+}
+
+/// The cases on a real keychain. The merge queue shuts macOS's key store to
+/// every check (a-check-never-reaches-a-credential-of-its-host), so each is
+/// ignored there: the task `test-keychain` runs them outside of a sandbox,
+/// and each fails where `security` makes no keychain.
+#[cfg(target_os = "macos")]
+mod real {
+    use crate::Keychain;
+
+    /// A keychain made for a test in a scratch folder, with a random password
+    /// given through `security -i`, and deleted when it drops. It never
+    /// touches the login keychain.
+    struct TestKeychain {
+        _scratch: tempfile::TempDir,
+        path: std::path::PathBuf,
+    }
+
+    impl TestKeychain {
+        fn make() -> TestKeychain {
+            use std::io::Write;
+            use std::process::{Command, Stdio};
+            let scratch = tempfile::tempdir().unwrap();
+            let path = scratch.path().join("test.keychain-db");
+            let mut bytes = [0u8; 24];
+            getrandom::fill(&mut bytes).unwrap();
+            let password: String = bytes.iter().map(|b| format!("{b:02x}")).collect();
+            let mut child = Command::new("/usr/bin/security")
+                .arg("-i")
+                .stdin(Stdio::piped())
+                .stdout(Stdio::null())
+                .stderr(Stdio::null())
+                .spawn()
+                .unwrap();
+            let command = format!("create-keychain -p {password} \"{}\"\n", path.display());
+            child
+                .stdin
+                .take()
+                .unwrap()
+                .write_all(command.as_bytes())
+                .unwrap();
+            let status = child.wait().unwrap();
+            assert!(
+                status.success(),
+                "this test asks the real key store, so run it outside of a sandbox (test-keychain): security create-keychain ended with {status}"
+            );
+            assert!(path.is_file(), "no keychain at {}", path.display());
+            TestKeychain {
+                _scratch: scratch,
+                path,
+            }
         }
     }
-}
 
-#[cfg(target_os = "macos")]
-impl Drop for TestKeychain {
-    fn drop(&mut self) {
-        let _ = std::process::Command::new("/usr/bin/security")
-            .arg("delete-keychain")
-            .arg(&self.path)
-            .stdout(std::process::Stdio::null())
-            .stderr(std::process::Stdio::null())
-            .status();
+    impl Drop for TestKeychain {
+        fn drop(&mut self) {
+            let _ = std::process::Command::new("/usr/bin/security")
+                .arg("delete-keychain")
+                .arg(&self.path)
+                .stdout(std::process::Stdio::null())
+                .stderr(std::process::Stdio::null())
+                .status();
+        }
     }
-}
 
-#[cfg(target_os = "macos")]
-#[test]
-fn a_key_kept_and_read_back() {
-    use crate::{HostKey, KeyStore};
-    let keychain = TestKeychain::make();
-    let store = Keychain::at(&keychain.path).keys(TestRuns::real());
-    let name = KeyName::of(Path::new("/Users/example/.config/attach/host.toml")).unwrap();
-    let key = HostKey::make().unwrap();
-    store.keep(&name, &key).unwrap();
-    assert_eq!(read(&store, &name).unwrap(), Some(key));
-    let another = HostKey::make().unwrap();
-    store.keep(&name, &another).unwrap();
-    assert_eq!(read(&store, &name).unwrap(), Some(another));
-}
-
-#[cfg(target_os = "macos")]
-#[test]
-fn no_key_kept_under_a_name() {
-    let keychain = TestKeychain::make();
-    let store = Keychain::at(&keychain.path).keys(TestRuns::real());
-    let name = KeyName::of(Path::new("/Users/example/elsewhere/host.toml")).unwrap();
-    assert_eq!(read(&store, &name).unwrap(), None);
-}
-
-#[cfg(target_os = "macos")]
-#[test]
-fn a_secret_kept_and_read_back() {
-    use super::secret::random;
-    let keychain = TestKeychain::make();
-    let store = Keychain::at(&keychain.path).secrets(TestRuns::real());
-    let name = sign_in(Path::new(FOLDER));
-    let secret = random(64);
-    kept(&store, &name, &secret).unwrap();
-    assert_eq!(given(&store, &name).unwrap(), Some(secret));
-    let another = random(64);
-    kept(&store, &name, &another).unwrap();
-    assert_eq!(given(&store, &name).unwrap(), Some(another));
-}
-
-#[cfg(target_os = "macos")]
-#[test]
-fn no_secret_kept_under_a_name() {
-    let keychain = TestKeychain::make();
-    let store = Keychain::at(&keychain.path).secrets(TestRuns::real());
-    let name = sign_in(Path::new("/Users/example/elsewhere"));
-    assert_eq!(given(&store, &name).unwrap(), None);
-}
-
-#[cfg(target_os = "macos")]
-#[test]
-fn the_largest_secret() {
-    let keychain = TestKeychain::make();
-    let store = Keychain::at(&keychain.path).secrets(TestRuns::real());
-    let name = sign_in(Path::new(FOLDER));
-    proven(&store, &name, &largest()).unwrap();
-    assert_eq!(given(&store, &name).unwrap(), Some(largest()));
-}
-
-#[cfg(target_os = "macos")]
-#[test]
-fn another_tool_another_name_and_another_folder() {
-    let keychain = TestKeychain::make();
-    let store = Keychain::at(&keychain.path).secrets(TestRuns::real());
-    let secret = Secret::new(NO_CREDENTIAL.to_vec()).unwrap();
-    kept(&store, &sign_in(Path::new(FOLDER)), &secret).unwrap();
-    let others = [
-        (FOLDER, "other", "sign-in"),
-        (FOLDER, "example", "sign-out"),
-        ("/Users/example/.config/other", "example", "sign-in"),
-    ];
-    for (folder, tool, name) in others {
-        let name = SecretName::of(Path::new(folder), tool, name).unwrap();
-        assert_eq!((tool, given(&store, &name).unwrap()), (tool, None));
+    /// Runs `case` on a real keychain of its own.
+    fn holds(case: fn(&Keychain)) {
+        let keychain = TestKeychain::make();
+        case(&Keychain::at(&keychain.path));
     }
-    assert_eq!(
-        given(&store, &sign_in(Path::new(FOLDER))).unwrap(),
-        Some(secret)
-    );
-}
 
-#[cfg(target_os = "macos")]
-#[test]
-fn a_secret_and_a_hosts_key_in_one_folder() {
-    use crate::{HostKey, KeyStore};
-    let keychain = TestKeychain::make();
-    let keychain_at = Keychain::at(&keychain.path);
-    let store = keychain_at.secrets(TestRuns::real());
-    let keys = keychain_at.keys(TestRuns::real());
-    let key_name = KeyName::of(&Path::new(FOLDER).join("host.toml")).unwrap();
-    let key = HostKey::make().unwrap();
-    let secret = Secret::new(NO_CREDENTIAL.to_vec()).unwrap();
-    keys.keep(&key_name, &key).unwrap();
-    kept(&store, &sign_in(Path::new(FOLDER)), &secret).unwrap();
-    assert_eq!(read(&keys, &key_name).unwrap(), Some(key));
-    assert_eq!(
-        given(&store, &sign_in(Path::new(FOLDER))).unwrap(),
-        Some(secret)
-    );
-}
+    #[test]
+    #[ignore = "asks the real key store, which refuses a sandbox"]
+    fn a_key_kept_and_read_back() {
+        holds(super::cases::a_key_kept_and_read_back);
+    }
 
-#[cfg(target_os = "macos")]
-#[test]
-fn id_key_an_id_key_kept_read_back_and_deleted() {
-    use crate::IdKeyStore;
-    let keychain = TestKeychain::make();
-    let store = Keychain::at(&keychain.path);
-    let key = random_id_key();
-    let name = IdKeyName::of(Path::new(OWN_HOST_TOML), &key.id()).unwrap();
-    store.keep_id_key(&name, &key).unwrap();
-    assert_eq!(store.read_id_key(&name).unwrap(), Some(key));
-    assert!(store.delete_id_key(&name).unwrap(), "no key was deleted");
-    assert_eq!(store.read_id_key(&name).unwrap(), None);
-}
+    #[test]
+    #[ignore = "asks the real key store, which refuses a sandbox"]
+    fn no_key_kept_under_a_name() {
+        holds(super::cases::no_key_kept_under_a_name);
+    }
 
-#[cfg(target_os = "macos")]
-#[test]
-fn id_key_a_delete_of_no_key() {
-    use crate::IdKeyStore;
-    let keychain = TestKeychain::make();
-    let store = Keychain::at(&keychain.path);
-    let name = IdKeyName::of(Path::new(OWN_HOST_TOML), FIRST_ID).unwrap();
-    assert!(!store.delete_id_key(&name).unwrap(), "a key was deleted");
-    assert_eq!(store.read_id_key(&name).unwrap(), None);
+    #[test]
+    #[ignore = "asks the real key store, which refuses a sandbox"]
+    fn a_secret_kept_and_read_back() {
+        holds(super::cases::a_secret_kept_and_read_back);
+    }
+
+    #[test]
+    #[ignore = "asks the real key store, which refuses a sandbox"]
+    fn no_secret_kept_under_a_name() {
+        holds(super::cases::no_secret_kept_under_a_name);
+    }
+
+    #[test]
+    #[ignore = "asks the real key store, which refuses a sandbox"]
+    fn the_largest_secret() {
+        holds(super::cases::the_largest_secret);
+    }
+
+    #[test]
+    #[ignore = "asks the real key store, which refuses a sandbox"]
+    fn another_tool_another_name_and_another_folder() {
+        holds(super::cases::another_tool_another_name_and_another_folder);
+    }
+
+    #[test]
+    #[ignore = "asks the real key store, which refuses a sandbox"]
+    fn a_secret_and_a_hosts_key_in_one_folder() {
+        holds(super::cases::a_secret_and_a_hosts_key_in_one_folder);
+    }
+
+    #[test]
+    #[ignore = "asks the real key store, which refuses a sandbox"]
+    fn id_key_an_id_key_kept_read_back_and_deleted() {
+        holds(super::cases::id_key_an_id_key_kept_read_back_and_deleted);
+    }
+
+    #[test]
+    #[ignore = "asks the real key store, which refuses a sandbox"]
+    fn id_key_a_delete_of_no_key() {
+        holds(super::cases::id_key_a_delete_of_no_key);
+    }
 }
