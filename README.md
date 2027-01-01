@@ -81,7 +81,12 @@ A landing on `main` that changes `Cargo.toml`, `Cargo.lock`, `crates/`,
 version. No gate runs the tests that ask the computer's own service
 manager, since it refuses a sandbox: before a release that changes how a
 resident is woken, run `moon run resident:test-manager` on a Mac and on
-Linux, outside of `sluice exec`. Each version carries `weir-x86_64-linux.tar.gz`,
+Linux, outside of `sluice exec`. Nor does any gate run the tests that
+make a real keychain, since the merge queue shuts the key store to every
+check: before each release, and after each change of
+`crates/weir-attach/src/keychain.rs`, run `moon run attach:test-keychain`
+on a Mac with a key store, outside of `sluice exec`. The gate runs the
+same cases on a script that stands in for `security`. Each version carries `weir-x86_64-linux.tar.gz`,
 `weir-aarch64-linux.tar.gz` and `weir-aarch64-darwin.tar.gz`, the `weir`
 command line for Linux and for a Mac, and becomes a release on weir's
 GitHub page that holds the three. The gate of `main` builds and tests

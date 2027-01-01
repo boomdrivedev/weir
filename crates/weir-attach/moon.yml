@@ -14,7 +14,7 @@ tasks:
     tags: [check-fast, check-static]
     options: {runFromWorkspaceRoot: true}
   # The tests serve the Worker's calls on 127.0.0.1, stand in for systemd-creds
-  # with a script, and, on macOS, make their own keychain in a scratch folder.
+  # and for macOS's security each with a script, and reach no key store.
   # The calls' schema is read from the store path that WEIR_PUBLISHED_SCHEMAS
   # names, outside the workspace, so the variable is the input that stands for
   # its files.
@@ -25,6 +25,12 @@ tasks:
     options: {runFromWorkspaceRoot: true}
   test-files:
     command: 'cargo test -p weir-attach'
+    options: {cache: false, runInCI: false, runFromWorkspaceRoot: true}
+  # No layer: it asks macOS's real key store for keychains of its own in scratch
+  # folders, which a check's sandbox is refused. Run it on a Mac, with no sluice
+  # exec.
+  test-keychain:
+    command: 'cargo test -p weir-attach --lib -- --ignored tests::keychain::real'
     options: {cache: false, runInCI: false, runFromWorkspaceRoot: true}
   # No layer: it needs a checkout of the private cloud and starts a server
   # (cloud.sh). It reads WEIR_ATTACH_CLOUD_TREE, WEIR_ATTACH_WORD,
