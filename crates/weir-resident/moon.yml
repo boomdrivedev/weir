@@ -24,6 +24,11 @@ tasks:
   test-files:
     command: 'cargo test -p weir-resident --all-features'
     options: {cache: false, runInCI: false, runFromWorkspaceRoot: true}
+  # No layer: it asks the real launchd, or the user's systemd, for jobs of its
+  # own labels, which a check's sandbox is refused. Run it with no sluice exec.
+  test-manager:
+    command: 'cargo test -p weir-resident --all-features --test end_to_end -- --ignored wake::managed'
+    options: {cache: false, runInCI: false, runFromWorkspaceRoot: true}
   # No layer: it needs a checkout of the private cloud and serves a stage
   # (cloud.sh). It reads WEIR_RESIDENT_CLOUD_TREE, WEIR_RESIDENT_WORD,
   # WEIR_RESIDENT_SCHEME, WEIR_RESIDENT_SERVE and WEIR_RESIDENT_STOP.

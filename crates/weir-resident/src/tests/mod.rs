@@ -31,6 +31,7 @@ mod check;
 mod checked;
 mod checkers;
 mod children;
+mod client;
 mod commit;
 #[cfg(feature = "kit")]
 mod commit_at;
@@ -55,6 +56,8 @@ mod names;
 #[cfg(feature = "kit")]
 mod new_set;
 #[cfg(feature = "kit")]
+mod not_taken;
+#[cfg(feature = "kit")]
 mod queues;
 mod registry;
 mod registry_statement;
@@ -71,6 +74,8 @@ mod tasks;
 mod version;
 #[cfg(feature = "kit")]
 mod wait;
+mod wake;
+mod wake_session;
 
 // The test store's Rust as weir-schema wrote it, which a test of the crate
 // holds byte for byte, so the crate's format task leaves it as prettyplease
@@ -191,26 +196,25 @@ pub(crate) fn runtime() -> tokio::runtime::Runtime {
 #[cfg(feature = "kit")]
 pub(crate) fn test_store() -> SchemaBuilder {
     use test_store::v1::{NoteArchived, NoteWritten};
-    Schema::builder()
-        .table(
-            Table::new("notes")
-                .column(Column::text("id").primary_key())
-                .column(Column::text("text"))
-                .column(Column::integer("archived")),
-        )
-        .materialize::<NoteWritten, _>(|note, _| {
-            Ok::<_, MaterializeError>(SqlStatement::new(
-                r#"insert into "notes" ("id", "text", "archived") values (?, ?, 0)
-                   on conflict ("id") do update set "text" = excluded."text""#,
-                vec![SqlValue::Text(note.id.0), SqlValue::Text(note.text)],
-            ))
-        })
-        .materialize::<NoteArchived, _>(|note, _| {
-            Ok::<_, MaterializeError>(SqlStatement::new(
-                r#"update "notes" set "archived" = 1 where "id" = ?"#,
-                vec![SqlValue::Text(note.id.0)],
-            ))
-        })
+    let schema = Schema::builder().table(
+        Table::new("notes")
+            .column(Column::text("id").primary_key())
+            .column(Column::text("text"))
+            .column(Column::integer("archived")),
+    );
+    let schema = crate::materialize!(schema, NoteWritten, |note, _| {
+        Ok::<_, MaterializeError>(SqlStatement::new(
+            r#"insert into "notes" ("id", "text", "archived") values (?, ?, 0)
+               on conflict ("id") do update set "text" = excluded."text""#,
+            vec![SqlValue::Text(note.id.0), SqlValue::Text(note.text)],
+        ))
+    });
+    crate::materialize!(schema, NoteArchived, |note, _| {
+        Ok::<_, MaterializeError>(SqlStatement::new(
+            r#"update "notes" set "archived" = 1 where "id" = ?"#,
+            vec![SqlValue::Text(note.id.0)],
+        ))
+    })
 }
 
 /// The test store as the cloud speaks it: each event name of its generated

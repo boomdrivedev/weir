@@ -4,6 +4,8 @@
 //! (logic-is-tested-as-units-and-few-tests-run-the-binary).
 
 mod children;
+mod files;
 mod hang;
 mod helper;
 mod support;
+mod wake;

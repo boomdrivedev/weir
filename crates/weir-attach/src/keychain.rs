@@ -140,12 +140,18 @@ pub async fn credential_store(
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Keychain {
     path: Option<PathBuf>,
+    /// The program that keeps and reads each item: [`SECURITY`], but in the
+    /// crate's own tests.
+    program: PathBuf,
 }
 
 impl Keychain {
     /// The user's default keychain.
     pub fn default_keychain() -> Keychain {
-        Keychain { path: None }
+        Keychain {
+            path: None,
+            program: PathBuf::from(SECURITY),
+        }
     }
 
     /// The keychain file at `path`, which must exist: given a keychain
@@ -154,7 +160,14 @@ impl Keychain {
     pub fn at(path: &Path) -> Keychain {
         Keychain {
             path: Some(path.to_path_buf()),
+            program: PathBuf::from(SECURITY),
         }
+    }
+
+    /// This keychain, kept and read by `program` in place of [`SECURITY`].
+    #[cfg(test)]
+    pub(crate) fn run_by(self, program: PathBuf) -> Keychain {
+        Keychain { program, ..self }
     }
 
     /// The store of host keys in this keychain, which reads each key
@@ -321,7 +334,7 @@ impl Keychain {
             run: ADD.to_string(),
             why,
         };
-        let mut child = Command::new(SECURITY)
+        let mut child = Command::new(&self.program)
             .args(args)
             .stdin(Stdio::piped())
             .stdout(Stdio::null())
@@ -355,7 +368,7 @@ impl Keychain {
             run: DELETE.to_string(),
             why,
         };
-        let status = Command::new(SECURITY)
+        let status = Command::new(&self.program)
             .args(args)
             .stdin(Stdio::null())
             .stdout(Stdio::null())
@@ -378,7 +391,7 @@ impl Keychain {
             run: FIND.to_string(),
             why,
         };
-        let mut child = Command::new(SECURITY)
+        let mut child = Command::new(&self.program)
             .args(args)
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
@@ -409,13 +422,14 @@ impl Keychain {
     }
 }
 
-/// `security` run as `what` on `args`, with `input` on its standard input,
-/// through `runs`, the caller's child call, to [`KEY_READ_FOR`] or `halt`:
+/// `program`, a keychain's `security`, run as `what` on `args`, with `input`
+/// on its standard input, through `runs`, the caller's child call, to [`KEY_READ_FOR`] or `halt`:
 /// its end, with at most `kept` bytes of its output, or `None` where it
 /// ends with [`NOT_FOUND`]. A read of the host's key, and a keep and a read
 /// of a tool's secret, each run so.
 async fn bounded(
     runs: &dyn Runs,
+    program: &Path,
     what: &'static str,
     args: Vec<OsString>,
     input: Option<StoreInput>,
@@ -424,7 +438,7 @@ async fn bounded(
 ) -> Result<Option<StoreEnd>, KeyError> {
     let run = StoreRun {
         what,
-        program: PathBuf::from(SECURITY),
+        program: program.to_path_buf(),
         args,
         input,
         limit: KEY_READ_FOR,
@@ -460,8 +474,8 @@ impl KeychainKeys {
     /// call.
     async fn read_key(&self, name: &KeyName, halt: &Halt) -> Result<Option<HostKey>, KeyError> {
         let args = self.keychain.read_run(name)?;
-        let runs = self.runs.as_ref();
-        let Some(end) = bounded(runs, FIND, args, None, KEY_KEPT, halt).await? else {
+        let (runs, program) = (self.runs.as_ref(), &self.keychain.program);
+        let Some(end) = bounded(runs, program, FIND, args, None, KEY_KEPT, halt).await? else {
             return Ok(None);
         };
         let output = end.whole(FIND, KEY_KEPT, "host's key")?;
@@ -505,7 +519,8 @@ impl KeychainSecrets {
     async fn keep(&self, name: &SecretName, secret: &Secret, halt: &Halt) -> Result<(), KeyError> {
         let (args, input) = self.keychain.keep_secret_run(name, secret)?;
         let input = Some(StoreInput::new(input));
-        match bounded(self.runs.as_ref(), ADD, args, input, 0, halt).await {
+        let (runs, program) = (self.runs.as_ref(), &self.keychain.program);
+        match bounded(runs, program, ADD, args, input, 0, halt).await {
             Ok(Some(_)) => Ok(()),
             Ok(None) => Err(KeyError::Store {
                 run: ADD.to_string(),
@@ -521,7 +536,8 @@ impl KeychainSecrets {
     /// kept.
     async fn read(&self, name: &SecretName, halt: &Halt) -> Result<Option<Secret>, KeyError> {
         let args = self.keychain.read_secret_run(name)?;
-        let end = match bounded(self.runs.as_ref(), FIND, args, None, SECRET_KEPT, halt).await {
+        let (runs, program) = (self.runs.as_ref(), &self.keychain.program);
+        let end = match bounded(runs, program, FIND, args, None, SECRET_KEPT, halt).await {
             Ok(Some(end)) => end,
             Ok(None) => return Ok(None),
             Err(KeyError::Stopped { run, limit }) => {

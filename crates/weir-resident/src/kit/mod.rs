@@ -39,7 +39,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::pin::pin;
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use livestore_schema::SchemaBuilder;
 use time::OffsetDateTime;
@@ -77,6 +77,10 @@ pub const CHILDREN: usize = 16;
 /// The most threads of the kit's blocking pool, where its setup gives
 /// none: tokio's own bound.
 pub const BLOCKING: usize = 512;
+
+/// The longest that a kit's end waits for the calls that still run on its
+/// blocking pool, on the system's clock, before its state folder goes.
+const STILL: Duration = Duration::from_secs(5);
 
 /// The name of the kit's store.
 pub const STORE: &str = "kit";
@@ -366,24 +370,63 @@ struct Ending {
 impl Ending {
     /// The kit's end after its test ended and its runtime's end ran: the
     /// watch stops, the runtime shuts, the folder goes, and the test fails
-    /// where the kit kept a failure.
+    /// where the kit kept a failure. A call on the blocking pool ignores the
+    /// runtime's end and may still write in the folder, so the end waits for
+    /// each, at most [`STILL`], and only then takes the folder away. The test
+    /// fails where one still runs then.
     fn close(mut self) {
         self.kit.0.watch.stop();
         if let Some(runtime) = self.runtime.take() {
-            runtime.shutdown_background();
+            let begun = Instant::now();
+            runtime.shutdown_timeout(STILL);
+            // It gives no word of what it left, and returns sooner where it
+            // left nothing.
+            if begun.elapsed() >= STILL {
+                self.kit.0.watch.fail(format!(
+                    "a call on the blocking pool still ran {}s after the test's end",
+                    STILL.as_secs()
+                ));
+            }
         }
         if let Some(state) = self.state.take() {
             let folder = state.path().to_path_buf();
             state.close().unwrap_or_else(|error| {
                 panic!(
-                    "the kit's state folder {} did not go: {error}",
-                    folder.display()
+                    "the kit's state folder {} did not go: {error}; still there: {}",
+                    folder.display(),
+                    left(&folder).join(", ")
                 )
             });
         }
         let failures = self.kit.0.watch.failures();
         assert!(failures.is_empty(), "{}", failures.join("\n"));
     }
+}
+
+/// Each file that is still under `folder`, and each folder there that is empty
+/// or does not read, by its path from `folder`, in order.
+pub(crate) fn left(folder: &Path) -> Vec<String> {
+    let mut left = Vec::new();
+    let mut folders = vec![folder.to_path_buf()];
+    while let Some(at) = folders.pop() {
+        let held: Vec<_> = std::fs::read_dir(&at)
+            .map(|entries| entries.flatten().collect())
+            .unwrap_or_default();
+        if held.is_empty() && at != folder {
+            left.push(at);
+        }
+        for entry in held {
+            match entry.file_type() {
+                Ok(kind) if kind.is_dir() => folders.push(entry.path()),
+                _ => left.push(entry.path()),
+            }
+        }
+    }
+    left.sort();
+    left.iter()
+        .map(|path| path.strip_prefix(folder).unwrap_or(path))
+        .map(|path| path.display().to_string())
+        .collect()
 }
 
 impl Drop for Ending {

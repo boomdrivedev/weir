@@ -1,7 +1,10 @@
 //! The crate's unit tests. Each test reads and writes in a scratch folder,
-//! keeps keys in an in-memory store, or serves the Worker's calls on
-//! 127.0.0.1 within the test, and reaches no other network
-//! (logic-is-tested-as-units-and-few-tests-run-the-binary).
+//! keeps keys in an in-memory store or through a script that stands in for the
+//! store's program, or serves the Worker's calls on 127.0.0.1 within the test,
+//! and reaches no other network
+//! (logic-is-tested-as-units-and-few-tests-run-the-binary). The tests of
+//! `keychain::real` alone ask a real key store, and the task `test-keychain`
+//! alone runs them.
 
 use std::collections::BTreeMap;
 use std::sync::Mutex;

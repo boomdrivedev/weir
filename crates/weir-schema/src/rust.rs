@@ -412,6 +412,8 @@ fn module(form: Form, version: &Version) -> Result<String, GenerateError> {
         }
     }
     definitions.sort_by(|a, b| a.0.cmp(&b.0));
+    crate::names::by_case(&mut definitions)
+        .map_err(|error| GenerateError(format!("v{}: {error}", version.number)))?;
 
     let mut settings = TypeSpaceSettings::default();
     settings.map_typespace_settings(|_| {

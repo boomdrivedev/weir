@@ -37,6 +37,14 @@ As a resident's run starts, and after the record of the newest version is raised
 - **WHEN** a run starts in a state folder that is not there
 - **THEN** the start fails, naming the folder, and makes no folder
 
+### Requirement: A run may hold many files open
+
+As a resident's run starts, weir SHALL raise the process's soft limit of open files to 65,536, or to its hard limit where that is less, whatever started the resident. weir SHALL never lower it. Where the system refuses, weir SHALL write one line that says so, and the run SHALL go on.
+
+#### Scenario: A resident that launchd started
+- **WHEN** a run starts in a process with the soft limit 256 and no hard limit
+- **THEN** the process and those that it starts may each hold 65,536 files open
+
 ### Requirement: A start says that the last run ended with no line
 
 Where a run starts and the mark of an earlier run is still there, weir SHALL first write one line to the log that says that the last run ended with no line, with the last run's version, process id and start time. Where the mark does not read, the line SHALL say that the last run ended with no line and why its mark does not read.

@@ -86,6 +86,7 @@ mod compare;
 mod document;
 mod json;
 mod marks;
+mod names;
 mod records;
 mod release;
 mod rust;
