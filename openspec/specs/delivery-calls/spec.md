@@ -180,6 +180,14 @@ Where the delivery under the key lies at or before the reader's position among t
 - **WHEN** `read_after` is called after 3 for `planner`, over the same deliveries
 - **THEN** it gives no delivery, and the last number 3
 
+### Requirement: A reader with storage saves the last number with its act
+
+The last number that `read_after` gives SHALL be the position that the reader saves in its own store, in the same transaction as its act on the deliveries, and that it gives to its next `read_after` (`a-reader-keeps-its-own-position`).
+
+#### Scenario: A reader that stops before it saves
+- **WHEN** a reader whose saved position is 1 is given the delivery numbered 3, stops before its transaction, and calls `read_after` after 1 again
+- **THEN** it is given the delivery numbered 3 again, and the last number 3
+
 ### Requirement: prune refuses a delivery not done
 
 `prune` SHALL refuse a key out of its shape or one no delivery is under, naming `keys` and the key, and a key whose delivery is not done, naming `keys`, the key and a reader whose position among the deliveries of its writer lies before it.

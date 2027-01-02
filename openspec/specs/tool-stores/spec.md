@@ -25,6 +25,18 @@ weir SHALL name a tool's store for a drive `<store>_<drive>`. The store's name S
 - **WHEN** a tool opens the store `notes` for the drive `` or `a/b`
 - **THEN** weir refuses the drive, naming it, and makes no folder
 
+### Requirement: A store's id gives back its store and its drive
+
+The first `_` of a store's id SHALL end the store's name, and the drive's id SHALL stand whole after it, each `-` and `_` of its own in it. A tool's store of the host itself SHALL take `host` in the drive's place, and the ledger's copy of an account the account's id, each opened as any store is (`a-store-of-a-drive-is-named-by-its-store-and-its-drive`).
+
+#### Scenario: A drive whose id holds an underscore
+- **WHEN** a tool opens the store `notes` for the drive `field_work-2`
+- **THEN** the store's id is `notes_field_work-2`
+
+#### Scenario: A tool's store of the host
+- **WHEN** a tool opens the store `notes` with `host` in the drive's place
+- **THEN** the store's id is `notes_host`
+
 ### Requirement: A store lies in its own folder of its tool's data or state folder
 
 A tool SHALL give weir both its data folder and its state folder at each opening of a store. weir SHALL keep the store in the folder `stores/<store id>/` of one of them, and SHALL make that folder and its parents where they are missing. LiveStore's leader SHALL keep the store's event log and state in that folder alone, and the opening SHALL answer the folder.

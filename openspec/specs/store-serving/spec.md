@@ -141,6 +141,18 @@ The settled number of a store SHALL be the number of its last event whose number
 - **WHEN** a store holds two events that its object took and one that waits to go, and a caller asks for the events after 0
 - **THEN** the answer's last number is 3 and its settled number is 2
 
+### Requirement: A caller's position is a settled number that the caller keeps
+
+weir SHALL answer each `after` from the number that it names, and SHALL keep no caller's position. A caller that must miss no event and count none twice keeps as its position the settled number of an answer, never a later one, whose event can still take another number, once it has acted on the events up to it (`a-reader-keeps-its-own-position`).
+
+#### Scenario: Another host's event comes while the caller is away
+- **WHEN** a store holds two settled events and one of this host that waits to go, a caller keeps the settled number 2 of an answer and goes, and the store's object then brings another host's event as 3
+- **THEN** the caller's next ask for the events after 2 gives the other host's event as 3 and its own host's event as 4
+
+#### Scenario: One number asked twice
+- **WHEN** `notes_local` holds three events, and a caller asks twice for the events after 1
+- **THEN** each answer gives the events 2 and 3
+
 ### Requirement: A subscriber gets each event as it enters the store
 
 A `subscribe` ask SHALL be answered with the events after the number that it names as `after`, or with none where it names none, then a line of the last and the settled number, and then, until the connection ends, each event as it enters the store on this host, in the log's order and none left out: one that a caller commits, one that the resident commits, and one that the cloud brings. After each group of events, and where the settled number moves, a line SHALL give both numbers.
