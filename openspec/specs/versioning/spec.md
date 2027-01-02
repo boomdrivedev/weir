@@ -77,6 +77,15 @@ The component's paths SHALL be `Cargo.lock`, `Cargo.toml`, `crates/**`, `pack/**
 - **WHEN** `root:release-cases` runs `check-release.sh` over the case `a-key-left-out`, whose policy gives no `[version]`
 - **THEN** its answer names the policy, `version` and the two settings that it must give, and exits 1
 
+### Requirement: The policy alone sets the bump
+
+`cliff.toml` SHALL hold no table `bump`, so that the policy's `[version]` alone sets weir's bump. Once the major version is 1 or more, a breaking change SHALL bump the major version, by the same two keys (`a-breaking-change-bumps-the-minor-version-while-the-major-is-0`).
+
+#### Scenario: The notes' file sets no bump
+
+- **WHEN** the tree's `cliff.toml` is read
+- **THEN** it holds the tables `changelog` and `git` and no table `bump`
+
 ### Requirement: Each kind of answer of the check is one case
 
 `root:release-cases` SHALL run `check-release.sh` over each case of `release-cases/`, its timber policy, its gate policy and its folder of workflows, one case for the inputs that hold and one for each kind of break, and SHALL compare each answer, standard output and standard error as one stream and then its exit, with the case's `said.txt` byte for byte, failing where any differs or where it finds no case (`wrong-input-is-one-table-of-cases-for-each-input@6bd7d05b989d`).
